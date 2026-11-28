@@ -30,6 +30,8 @@ DEFAULT_CHANNELS = [
     "workitru", "careerspace",
     # Central Asia
     "uzdev_jobs", "maddevsio", "thetechkz", "kolesa_group",
+    # Design & creative (jobs + freelance projects), probed 28.11.2026
+    "designodromo", "Visionisland", "bbe_jobs", "workindesign", "designer_vacancies", "fordesigner", "designhunters",
 ]
 
 # --------------------------------------------------------------------------- text helpers
@@ -458,11 +460,31 @@ _ROLE_NOUN = re.compile(
     r"администратор|admin|специалист|specialist|руководитель|\bhead\b|\bcto\b|\bcpo\b|стажер|стажёр|intern|"
     r"owner|продакт|рекрутер|recruiter|маркетолог|верстальщик|consultant|консультант|методолог|оператор|"
     r"researcher|исследовател|writer|писател|support|поддержк|backend|frontend|fullstack|full-stack|"
-    r"бэкенд|фронтенд|mlops|эксперт|expert|director|директор|coordinator|координатор",
+    r"бэкенд|фронтенд|mlops|эксперт|expert|director|директор|coordinator|координатор|иллюстратор|illustrator|"
+    r"моушн|motion|монтаж|video editor|аниматор|animator|художник|artist|креатор|creator|видеограф|ux|ui",
     re.I,
 )
 # 'Продакт-менеджерам', 'Разработчикам' address a group: a post for them, not a vacancy
 _ADDRESSING = re.compile(r"(менеджер|разработчик|аналитик|дизайнер|тестировщик|инженер|специалист|джун)(ам|ов)\b", re.I)
+
+
+# a one-off freelance order rather than a position: "нужен дизайнер на лендинг, бюджет 30к, срок 5 дней"
+_PROJECT = re.compile(
+    r"фриланс|freelance|разов\w+ (?:задач|проект|заказ|работ)|\bна проект\b|проектн\w+ (?:основ|работ|занятост)|"
+    r"сдельн|оплата за (?:проект|работу|задачу|слайд|ролик)|бюджет (?:проекта|на проект|задачи|до|от|\d)|"
+    r"срок(?:и)? (?:выполнения|сдачи)|сделать (?:логотип|лендинг|баннер|дизайн|презентаци)|"
+    r"нужно (?:сделать|нарисовать|смонтировать)|ищу (?:исполнителя|фрилансера)|\bподработк",
+    re.I,
+)
+_EMPLOYMENT = re.compile(
+    r"в штат|в команду|оформлени|трудоустройств|полный (?:рабочий )?день|full[- ]time|дмс|оклад|испытательн|"
+    r"график работы|5/2|соцпакет|отпуск",
+    re.I,
+)
+
+
+def is_project(text: str) -> bool:
+    return bool(_PROJECT.search(text)) and not _EMPLOYMENT.search(text)
 
 
 def clean_title(title: str) -> str:
@@ -528,6 +550,7 @@ def post_to_vacancy(post: TgPost) -> RawVacancy | None:
         grade_hint=detect_grade(title_full, text),
         skills_hint=skills_from_hashtags(post.hashtags),
         payload={"channel": post.channel, "post_id": post.post_id, "html": post.html, "salary_raw": sal.raw if sal else None},
+        kind="project" if is_project(text) else "job",
     )
 
 

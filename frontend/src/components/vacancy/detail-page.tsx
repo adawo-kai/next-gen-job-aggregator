@@ -19,8 +19,10 @@ import {
   Ghost,
   GitMerge,
   Lock,
+  Laptop,
   MapPin,
   Monitor,
+  Palette,
   RefreshCw,
   Sparkles,
   Target,
@@ -36,7 +38,8 @@ import { useAuth } from "@/lib/auth";
 import type { MatchExplanation, VacancyDetail } from "@/lib/types";
 import { cn, formatDate, formatMoney, FORMAT_LABEL, scoreTone, sourceMeta, timeAgo } from "@/lib/utils";
 import { Badge, Button, buttonClass, Card, CardHeader, EmptyState, Skeleton, Tooltip } from "@/components/ui/primitives";
-import { AddToTrackerButton, CompanyAvatar, GhostBadge, MatchRing, SalaryText, SourceBadge, SourceStack, TrustScore, WaterMeter } from "./bits";
+import { isDesign, isProject } from "@/lib/sections";
+import { AddToTrackerButton, BudgetText, CompanyAvatar, GhostBadge, MatchRing, ProjectBadge, SalaryText, SourceBadge, SourceStack, TrustScore, WaterMeter } from "./bits";
 import { GradeBadge, VacancyCard } from "./vacancy-card";
 
 const FACTOR_LABEL: Record<string, string> = {
@@ -62,7 +65,7 @@ function SummaryBlocks({ v }: { v: VacancyDetail }) {
     <Card className="overflow-hidden">
       <CardHeader
         icon={<Sparkles className="h-4 w-4 text-violet-400" />}
-        title="Коротко о вакансии"
+        title={isProject(v) ? "Коротко о проекте" : "Коротко о вакансии"}
         description="Суть в трёх блоках — сверяйтесь с оригиналом перед откликом"
         action={<EnrichmentBadge v={v} />}
       />
@@ -269,7 +272,8 @@ function MatchCard({ match, loading }: { match?: MatchExplanation; loading: bool
 
 function SalaryMarket({ v }: { v: VacancyDetail }) {
   const m = v.salary_market;
-  if (!m) return null;
+  // a one-off project budget is not comparable with monthly salaries
+  if (!m || isProject(v)) return null;
   const lo = v.salary.rub_from ?? v.salary.rub_to;
   const hi = v.salary.rub_to ?? v.salary.rub_from;
   const min = Math.min(m.p25 * 0.6, lo ?? Infinity);
@@ -430,8 +434,8 @@ function Description({ v }: { v: VacancyDetail }) {
           <FileText className="h-4 w-4" />
         </div>
         <div>
-          <h2 className="text-[15px] font-semibold">Описание вакансии</h2>
-          <div className="text-[13px] text-muted-foreground">Как опубликовал работодатель</div>
+          <h2 className="text-[15px] font-semibold">{isProject(v) ? "Описание проекта" : "Описание вакансии"}</h2>
+          <div className="text-[13px] text-muted-foreground">{isProject(v) ? "Как опубликовал заказчик" : "Как опубликовал работодатель"}</div>
         </div>
       </div>
       <div className="relative">
@@ -523,8 +527,11 @@ export function VacancyDetailPage({ id, initial }: { id: string; initial?: Vacan
 
   return (
     <div className="space-y-4">
-      <Link href="/" className="inline-flex min-h-10 items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" /> Все вакансии
+      <Link
+        href={isProject(v) ? "/?category=design&kind=project" : isDesign(v) ? "/?category=design" : "/"}
+        className="inline-flex min-h-10 items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" /> {isProject(v) ? "Все проекты" : isDesign(v) ? "Дизайн и креатив" : "Все вакансии"}
       </Link>
 
       {/* header */}
@@ -535,7 +542,21 @@ export function VacancyDetailPage({ id, initial }: { id: string; initial?: Vacan
             <CompanyAvatar name={v.company.name} logo={v.company.logo_url} size={56} />
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                <GradeBadge grade={v.grade} />
+                {isProject(v) ? (
+                  <>
+                    <ProjectBadge label="Проект · фриланс" />
+                    <span className="inline-flex h-5 items-center gap-1 rounded-md bg-muted px-1.5 text-[11px] font-medium text-muted-foreground ring-1 ring-inset ring-border">
+                      <Laptop className="h-3 w-3" aria-hidden /> Разовый заказ
+                    </span>
+                  </>
+                ) : (
+                  <GradeBadge grade={v.grade} />
+                )}
+                {isDesign(v) && !isProject(v) && (
+                  <span className="inline-flex h-5 items-center gap-1 rounded-md bg-pink-500/10 px-1.5 text-[11px] font-semibold text-pink-600 ring-1 ring-inset ring-pink-500/25 dark:text-pink-300">
+                    <Palette className="h-3 w-3" aria-hidden /> Дизайн и креатив
+                  </span>
+                )}
                 {v.is_ghost && <GhostBadge reason={v.ghost_reason} repostCount={v.repost_count} />}
                 <SourceStack sources={v.sources} />
               </div>
@@ -559,11 +580,18 @@ export function VacancyDetailPage({ id, initial }: { id: string; initial?: Vacan
                 <span>{timeAgo(v.published_at)}</span>
               </div>
               <div className="mt-4">
-                <SalaryText salary={v.salary} className="text-xl" />
+                {isProject(v) ? (
+                  <div>
+                    <div className="text-[11.5px] font-medium uppercase tracking-wider text-muted-foreground">Бюджет</div>
+                    <BudgetText salary={v.salary} label={false} className="mt-0.5 text-xl" />
+                  </div>
+                ) : (
+                  <SalaryText salary={v.salary} className="text-xl" />
+                )}
               </div>
             </div>
             <div className="flex shrink-0 flex-row items-center gap-3 sm:flex-col sm:items-end">
-              {score != null && <MatchRing score={score} size={72} stroke={5.5} />}
+              {score != null && <MatchRing score={score} size={72} stroke={5.5} accent={isDesign(v) || isProject(v)} />}
               <div className="flex min-w-0 flex-1 flex-wrap gap-2 sm:flex-none">
                 <AddToTrackerButton vacancyId={v.id} size="md" variant="primary" className="h-11 flex-1 sm:h-9 sm:flex-none" />
                 {primary && (
@@ -600,7 +628,7 @@ export function VacancyDetailPage({ id, initial }: { id: string; initial?: Vacan
         <section className="pt-6">
           <div className="mb-3 flex items-end justify-between">
             <div>
-              <h2 className="text-lg font-semibold tracking-tight">Похожие вакансии</h2>
+              <h2 className="text-lg font-semibold tracking-tight">{isProject(v) ? "Похожие предложения" : "Похожие вакансии"}</h2>
               <p className="text-[13px] text-muted-foreground">По стеку, грейду и семантике описания</p>
             </div>
             <div className="hidden gap-1 sm:flex">

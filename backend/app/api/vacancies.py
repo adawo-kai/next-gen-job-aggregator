@@ -36,6 +36,8 @@ async def search_vacancies(
     source: list[str] = Query(default=[]),
     hide_ghost: bool = False,
     only_with_salary: bool = False,
+    category: str = Query("it", pattern="^(it|design|all)$"),
+    kind: str | None = Query(None, pattern="^(job|project)$"),
     sort: str = Query("date", pattern="^(date|salary|match|relevance)$"),
     cursor: str | None = None,
     limit: int = Query(20, ge=1, le=100),
@@ -56,6 +58,7 @@ async def search_vacancies(
     rates = await get_rates(session, redis)
     params = SearchParams(q=q, salary_min=salary_min, currency=currency.upper(), grade=grade, tags=tags,
                           format=format, city=city, country=country, source=source, hide_ghost=hide_ghost,
+                          category=None if category == "all" else category, kind=kind,
                           only_with_salary=only_with_salary, sort=sort, cursor=cursor, limit=limit)
     scorer = None
     if user is not None and (user.skills or user.grade):
@@ -161,27 +164,35 @@ async def hide(vid: int, session: AsyncSession = Depends(get_session), user: Use
 
 
 @router.get("/meta/filters")
-async def meta_filters(session: AsyncSession = Depends(get_session)):
+async def meta_filters(category: str = Query("it", pattern="^(it|design|all)$"),
+                       session: AsyncSession = Depends(get_session)):
     redis = get_redis()
+    ckey = f"meta:filters:{category}"
+    cat = [] if category == "all" else [Vacancy.category == category]
     try:
-        if hit := await redis.get("meta:filters"):
+        if hit := await redis.get(ckey):
             return json.loads(hit)
     except Exception:
         pass
-    src = (await session.execute(select(VacancySource.source, func.count(func.distinct(VacancySource.vacancy_id))).group_by(VacancySource.source))).all()
+    src = (await session.execute(
+        select(VacancySource.source, func.count(func.distinct(VacancySource.vacancy_id)))
+        .join(Vacancy, Vacancy.id == VacancySource.vacancy_id).where(*cat).group_by(VacancySource.source))).all()
     tag = func.unnest(Vacancy.tags).label("tag")
-    tags_sq = select(tag).subquery()
+    tags_sq = select(tag).where(*cat).subquery()
     top = (await session.execute(select(tags_sq.c.tag, func.count()).group_by(tags_sq.c.tag).order_by(func.count().desc()).limit(40))).all()
-    cities = (await session.execute(select(Vacancy.city, func.count()).where(Vacancy.city.is_not(None)).group_by(Vacancy.city).order_by(func.count().desc()).limit(20))).all()
+    cities = (await session.execute(select(Vacancy.city, func.count()).where(Vacancy.city.is_not(None), *cat).group_by(Vacancy.city).order_by(func.count().desc()).limit(20))).all()
     out = {
         "grades": GRADES, "formats": FORMATS,
         "sources": [{"key": s, "title": SOURCE_TITLES.get(s, s), "count": c} for s, c in src],
         "top_tags": [{"tag": t, "count": c} for t, c in top],
         "cities": [{"city": c, "count": n} for c, n in cities],
         "currencies": SUPPORTED,
+        # section sizes for the IT / Дизайн switcher and the Работа / Проекты toggle
+        "sections": {f"{c}:{k}": n for c, k, n in (await session.execute(
+            select(Vacancy.category, Vacancy.kind, func.count()).group_by(Vacancy.category, Vacancy.kind))).all()},
     }
     try:
-        await redis.set("meta:filters", json.dumps(out), ex=300)
+        await redis.set(ckey, json.dumps(out), ex=300)
     except Exception:
         pass
     return out

@@ -1,10 +1,11 @@
 "use client";
 
 import { motion } from "motion/react";
-import { AlertTriangle, Bookmark, BookmarkCheck, Droplets, Ghost, Layers, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Bookmark, BookmarkCheck, Droplets, Ghost, Layers, ShieldCheck, Sparkles } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { toolColor } from "@/lib/sections";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -96,28 +97,39 @@ export function SourceStack({ sources }: { sources: VacancySource[] }) {
 
 /* ---------------- Match ring ---------------- */
 
-export function MatchRing({ score, size = 52, stroke = 4.5, label = true }: { score: number; size?: number; stroke?: number; label?: boolean }) {
+/** `accent`: the design section draws the progress in its pink → violet → orange gradient (the number keeps the score tone). */
+export function MatchRing({ score, size = 52, stroke = 4.5, label = true, accent = false }: { score: number; size?: number; stroke?: number; label?: boolean; accent?: boolean }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const tone = scoreTone(score);
+  const gid = `mr${useId().replace(/:/g, "")}`;
   return (
     <Tooltip content={<span>Совпадение {score}% — насколько вакансия подходит вашему профилю: навыки, грейд, зарплата и формат</span>}>
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="-rotate-90">
+          {accent && (
+            <defs>
+              <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#ff6ad5" />
+                <stop offset="55%" stopColor="#a78bfa" />
+                <stop offset="100%" stopColor="#fb923c" />
+              </linearGradient>
+            </defs>
+          )}
           <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-border-strong" />
           <motion.circle
             cx={size / 2}
             cy={size / 2}
             r={r}
             fill="none"
-            stroke={tone.stroke}
+            stroke={accent ? `url(#${gid})` : tone.stroke}
             strokeWidth={stroke}
             strokeLinecap="round"
             strokeDasharray={c}
             initial={{ strokeDashoffset: c }}
             animate={{ strokeDashoffset: c * (1 - score / 100) }}
             transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-            style={{ filter: `drop-shadow(0 0 6px ${tone.stroke}55)` }}
+            style={{ filter: `drop-shadow(0 0 6px ${accent ? "#ff6ad5" : tone.stroke}55)` }}
           />
         </svg>
         <div className="absolute inset-0 grid place-items-center">
@@ -283,6 +295,55 @@ export function SalaryText({ salary, className, compact = false }: { salary: Sal
       )}
       {rub && <span className="text-[12px] text-muted-foreground">≈ {rub}</span>}
       {salary.gross != null && <span className="text-[12px] text-muted-foreground">{salary.gross ? "до вычета" : "на руки"}</span>}
+    </span>
+  );
+}
+
+/* ---------------- Projects (freelance orders) ---------------- */
+
+/** For projects the salary fields are the budget: «Бюджет: 50 000 ₽» or «Бюджет обсуждается». */
+export function BudgetText({ salary, className, compact = false, label = true }: { salary: Salary; className?: string; compact?: boolean; label?: boolean }) {
+  const text = salary.estimated ? null : formatSalary(salary, compact);
+  if (!text) return <span className={cn("text-muted-foreground", className)}>Бюджет обсуждается</span>;
+  const converted = isConverted(salary);
+  return (
+    <span className={cn("inline-flex flex-wrap items-baseline gap-x-1.5", className)}>
+      {label && <span className="text-[0.86em] font-normal text-muted-foreground">Бюджет:</span>}
+      <span className="font-semibold tabular-nums tracking-tight">{converted ? `≈ ${text}` : text}</span>
+    </span>
+  );
+}
+
+export function ProjectBadge({ label = "Проект", className }: { label?: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-gradient-to-r from-[#ff6ad5]/15 via-[#a78bfa]/15 to-[#fb923c]/15 px-1.5 text-[11px] font-semibold text-fuchsia-700 ring-1 ring-inset ring-fuchsia-500/30 dark:text-pink-200",
+        className,
+      )}
+    >
+      <Sparkles className="h-3 w-3" aria-hidden />
+      {label}
+    </span>
+  );
+}
+
+/** Tag chip; known design tools get a subtle tint of their brand color. */
+export function TagChip({ tag, tinted = false }: { tag: string; tinted?: boolean }) {
+  const c = tinted ? toolColor(tag) : null;
+  if (!c)
+    return <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground ring-1 ring-inset ring-border">{tag}</span>;
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium ring-1 ring-inset"
+      style={{
+        background: `color-mix(in oklab, ${c} 11%, transparent)`,
+        color: `color-mix(in oklab, ${c} 62%, var(--foreground))`,
+        ["--tw-ring-color" as string]: `color-mix(in oklab, ${c} 28%, transparent)`,
+      }}
+    >
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />
+      {tag}
     </span>
   );
 }

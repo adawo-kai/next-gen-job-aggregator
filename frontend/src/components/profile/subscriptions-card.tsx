@@ -13,6 +13,7 @@ import { Badge, Button, Card, CardHeader, Input, Label, Skeleton, Switch } from 
 
 export function filterChips(f: VacancyFilters): string[] {
   const out: string[] = [];
+  if (f.category === "design") out.push(f.kind === "project" ? "Дизайн · проекты" : f.kind === "job" ? "Дизайн · вакансии" : "Дизайн и креатив");
   if (f.q) out.push(`«${f.q}»`);
   if (f.salary_min) out.push(`от ${f.salary_min.toLocaleString("ru-RU")} ${currencySign(f.currency ?? "RUB")}`);
   f.grade?.forEach((g) => out.push(GRADE_LABEL[g] ?? g));
@@ -21,7 +22,7 @@ export function filterChips(f: VacancyFilters): string[] {
   f.source?.forEach((s) => out.push(sourceMeta(s).title));
   if (f.city) out.push(f.city);
   if (f.hide_ghost) out.push("без вечных");
-  if (f.only_with_salary) out.push("с зарплатой");
+  if (f.only_with_salary) out.push(f.kind === "project" ? "с бюджетом" : "с зарплатой");
   return out;
 }
 

@@ -3,6 +3,11 @@ export type Format = "remote" | "hybrid" | "office";
 export type Currency = "RUB" | "USD" | "EUR" | "KZT" | "KGS";
 export type SourceKey = string;
 export type SortKey = "date" | "salary" | "match" | "relevance";
+/** Home sections: IT (developers, QA, analysts…) and design & creative (UI/UX, motion, 3D, video…). */
+export type Category = "it" | "design";
+/** A regular job or a freelance project (order); for projects the salary fields mean the project budget. */
+export type Kind = "job" | "project";
+export type SectionKey = "it:job" | "design:job" | "design:project";
 
 export interface Tokens {
   access_token: string;
@@ -96,6 +101,9 @@ export interface VacancyCard {
   repost_count: number;
   match_score: number | null;
   summary: Summary | null;
+  /** optional: older backends / cached payloads may omit them (treated as "it" / "job") */
+  category?: Category;
+  kind?: Kind;
 }
 
 export interface VacancyDetail extends VacancyCard {
@@ -131,9 +139,15 @@ export interface MetaFilters {
   top_tags: { tag: string; count: number }[];
   cities: { city: string; count: number }[];
   currencies: string[];
+  /** counts for the section switcher; keys are missing when the count is 0 */
+  sections?: Partial<Record<SectionKey, number>>;
 }
 
 export interface VacancyFilters {
+  /** omitted = "it" (backend default) */
+  category?: Category;
+  /** omitted = jobs and projects */
+  kind?: Kind;
   q?: string;
   salary_min?: number;
   currency?: Currency;

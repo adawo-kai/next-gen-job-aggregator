@@ -210,9 +210,20 @@ export function Switch({ checked, onChange, disabled, label }: { checked: boolea
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, className }: { value: T; options: { value: T; label: React.ReactNode }[]; onChange: (v: T) => void; className?: string }) {
+export function Segmented<T extends string>({ value, options, onChange, className, size = "md" }: { value: T; options: { value: T; label: React.ReactNode }[]; onChange: (v: T) => void; className?: string; size?: "md" | "sm" }) {
+  // arrow keys move the selection (roving tabindex)
+  const move = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const i = options.findIndex((o) => o.value === value);
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!d || i < 0) return;
+    e.preventDefault();
+    const n = (i + d + options.length) % options.length;
+    haptic.selection();
+    onChange(options[n].value);
+    e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[n]?.focus();
+  };
   return (
-    <div className={cn("flex rounded-[10px] bg-muted p-[2px]", className)} role="tablist">
+    <div className={cn("flex rounded-[10px] bg-muted p-[2px]", className)} role="tablist" onKeyDown={move}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -221,12 +232,14 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => {
               if (!active) haptic.selection();
               onChange(o.value);
             }}
             className={cn(
-              "h-9 flex-1 rounded-[8px] px-2 text-[14px] font-medium transition-colors",
+              "min-w-0 flex-1 truncate rounded-[8px] px-2 font-medium transition-colors",
+              size === "sm" ? "h-8 text-[13px]" : "h-9 text-[14px]",
               active ? "bg-card text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-muted-foreground",
             )}
           >

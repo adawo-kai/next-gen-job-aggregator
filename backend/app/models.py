@@ -93,6 +93,9 @@ class Vacancy(Base):
     must_have: Mapped[list[str]] = mapped_column(ARRAY(String(64)), default=list)
     nice_to_have: Mapped[list[str]] = mapped_column(ARRAY(String(64)), default=list)
     sources: Mapped[list[str]] = mapped_column(ARRAY(String(32)), default=list)
+    # feed sections: "it" | "design"; "job" (vacancy) | "project" (freelance order)
+    category: Mapped[str] = mapped_column(String(16), default="it", server_default="it", index=True)
+    kind: Mapped[str] = mapped_column(String(16), default="job", server_default="job", index=True)
 
     summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     red_flags: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)

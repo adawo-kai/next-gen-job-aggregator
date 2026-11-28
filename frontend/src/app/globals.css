@@ -115,6 +115,69 @@ body {
   color: transparent;
 }
 
+/* ---------- Home sections (IT / Дизайн и креатив) ----------
+   Scoped to the home search wrapper (and its portalled sheets) via data-section — never global, never the header.
+   IT keeps the original brand; design swaps the accent to a warm pink → violet → orange gradient. */
+:root,
+[data-section] {
+  --section-from: #a594ff;
+  --section-via: #6d5cff;
+  --section-to: #22d3ee;
+}
+[data-section="design"] {
+  --primary: #c026d3;
+  --primary-foreground: #ffffff;
+  --ring: rgba(217, 70, 239, 0.45);
+  --glow: rgba(236, 72, 153, 0.14);
+  --section-from: #ff4fc8;
+  --section-via: #9b7bff;
+  --section-to: #fb923c;
+}
+.dark [data-section="design"] {
+  --primary: #f472d0;
+  --primary-foreground: #0b0b0f;
+  --ring: rgba(255, 106, 213, 0.5);
+  --glow: rgba(255, 106, 213, 0.2);
+  --section-from: #ff6ad5;
+  --section-via: #a78bfa;
+  --section-to: #fb923c;
+}
+
+.text-section {
+  background: linear-gradient(92deg, var(--section-from) 0%, var(--section-via) 45%, var(--section-to) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.bg-section {
+  background-image: linear-gradient(120deg, var(--section-from), var(--section-via) 50%, var(--section-to));
+}
+/* soft halo behind the hero search */
+.section-halo {
+  background-image: linear-gradient(90deg,
+    color-mix(in oklab, var(--section-via) 45%, transparent),
+    color-mix(in oklab, var(--section-from) 18%, transparent),
+    color-mix(in oklab, var(--section-to) 42%, transparent));
+}
+/* faint wash for promo cards */
+.section-wash {
+  background-image: linear-gradient(90deg,
+    color-mix(in oklab, var(--section-via) 9%, transparent),
+    transparent 55%,
+    color-mix(in oklab, var(--section-to) 9%, transparent));
+}
+/* extra backdrop glow of the design section (fades in over the global violet one) */
+.section-glow {
+  background:
+    radial-gradient(42% 46% at 22% 0%, color-mix(in oklab, #ff6ad5 22%, transparent), transparent 72%),
+    radial-gradient(36% 40% at 52% 0%, color-mix(in oklab, #a78bfa 16%, transparent), transparent 72%),
+    radial-gradient(40% 44% at 82% 0%, color-mix(in oklab, #fb923c 18%, transparent), transparent 72%);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+[data-section="design"] > .section-glow { opacity: 1; }
+html:not(.dark) [data-section="design"] > .section-glow { opacity: 0.75; }
+
 .skeleton {
   background: linear-gradient(90deg, var(--muted) 25%, color-mix(in oklab, var(--muted) 60%, var(--border-strong)) 50%, var(--muted) 75%);
   background-size: 200% 100%;

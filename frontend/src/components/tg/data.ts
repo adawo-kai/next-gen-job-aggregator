@@ -10,6 +10,7 @@ export const K = {
   me: ["tg", "me"] as const,
   profile: ["tg", "profile"] as const,
   meta: ["tg", "meta"] as const,
+  sections: ["tg", "sections"] as const,
   tracker: ["tg", "tracker"] as const,
   subs: ["tg", "subs"] as const,
   feed: (key: unknown) => ["tg", "feed", key] as const,
@@ -20,7 +21,9 @@ export const K = {
 
 export const useMe = () => useQuery({ queryKey: K.me, queryFn: api.me, staleTime: 5 * 60_000 });
 export const useProfile = () => useQuery({ queryKey: K.profile, queryFn: api.profile, staleTime: 60_000 });
-export const useMeta = () => useQuery({ queryKey: K.meta, queryFn: api.meta, staleTime: 30 * 60_000 });
+export const useMeta = () => useQuery({ queryKey: K.meta, queryFn: () => api.meta(), staleTime: 30 * 60_000 });
+/** IT / design counts for the feed switcher (`sections` of /meta/filters?category=all). */
+export const useSectionsMeta = () => useQuery({ queryKey: K.sections, queryFn: () => api.meta("all"), staleTime: 10 * 60_000 });
 
 /** Fallback copy of the backend state machine (used only if an older backend omits `transitions`). */
 export const DEFAULT_TRANSITIONS: Record<TrackerStatus, TrackerStatus[]> = {

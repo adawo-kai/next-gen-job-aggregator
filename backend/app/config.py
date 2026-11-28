@@ -27,10 +27,10 @@ class Settings(BaseSettings):
 
     # collectors
     enabled_sources: Annotated[list[str], NoDecode] = Field(
-        default_factory=lambda: ["demo", "habr", "telegram", "hh", "devkg", "geekjob"]
+        default_factory=lambda: ["demo", "habr", "telegram", "hh", "devkg", "geekjob", "trudvsem"]
     )
     collect_interval_minutes: int = 20
-    collect_limit: int = 100
+    collect_limit: int = 200
     telegram_channels: Annotated[list[str], NoDecode] = Field(default_factory=list)
     tg_api_id: int | None = None
     tg_api_hash: str | None = None

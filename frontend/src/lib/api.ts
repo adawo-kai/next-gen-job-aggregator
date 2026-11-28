@@ -2,6 +2,7 @@
 
 import { toast } from "sonner";
 import type {
+  Category,
   MarketAnalytics,
   MatchExplanation,
   Me,
@@ -254,6 +255,8 @@ export function filtersToQuery(f: VacancyFilters, extra: Record<string, string |
     if (v === undefined || v === null || v === "" || v === false) return;
     p.append(k, String(v));
   };
+  add("category", f.category);
+  add("kind", f.kind);
   add("q", f.q?.trim());
   add("salary_min", f.salary_min);
   add("currency", f.currency);
@@ -311,7 +314,8 @@ export const api = {
   match: (id: number | string) => request<MatchExplanation>(`/vacancies/${id}/match`),
   similar: (id: number | string) => request<VacancyCard[]>(`/vacancies/${id}/similar`),
   hideVacancy: (id: number | string) => request<void>(`/vacancies/${id}/hide`, { method: "POST" }),
-  meta: () => request<MetaFilters>("/meta/filters"),
+  /** top tags / cities / sources are per category; `sections` holds the switcher counts */
+  meta: (category?: Category | "all") => request<MetaFilters>(`/meta/filters${category ? `?category=${category}` : ""}`),
 
   tracker: () => request<TrackerBoard>("/tracker"),
   addToTracker: (vacancy_id: number, status: TrackerStatus = "saved") =>
@@ -330,8 +334,9 @@ export const api = {
     request<Subscription>(`/subscriptions/${id}`, { method: "PATCH", body: s }),
   deleteSubscription: (id: number | string) => request<void>(`/subscriptions/${id}`, { method: "DELETE" }),
 
-  market: (params: { tag?: string; grade?: string } = {}) => {
+  market: (params: { tag?: string; grade?: string; category?: Category } = {}) => {
     const p = new URLSearchParams();
+    if (params.category) p.set("category", params.category);
     if (params.tag) p.set("tag", params.tag);
     if (params.grade) p.set("grade", params.grade);
     const qs = p.toString();

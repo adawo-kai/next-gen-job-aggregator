@@ -294,10 +294,15 @@ export async function mockRequest(method: string, rawPath: string, body: unknown
 
   // meta
   if (path === "/meta/filters") {
+    const cat = q.get("category") ?? "it";
     const tagCount = new Map<string, number>();
     const cityCount = new Map<string, number>();
     const srcCount = new Map<string, number>();
+    const sections: Record<string, number> = {};
     for (const v of MOCK_VACANCIES) {
+      const key = `${v.category ?? "it"}:${v.kind ?? "job"}`;
+      sections[key] = (sections[key] ?? 0) + 1;
+      if (cat !== "all" && (v.category ?? "it") !== cat) continue;
       v.tags.forEach((t) => tagCount.set(t, (tagCount.get(t) ?? 0) + 1));
       if (v.city) cityCount.set(v.city, (cityCount.get(v.city) ?? 0) + 1);
       v.sources.forEach((x) => srcCount.set(x.source, (srcCount.get(x.source) ?? 0) + 1));
@@ -313,6 +318,7 @@ export async function mockRequest(method: string, rawPath: string, body: unknown
       top_tags: [...tagCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([tag, count]) => ({ tag, count })),
       cities: [...cityCount.entries()].sort((a, b) => b[1] - a[1]).map(([city, count]) => ({ city, count })),
       currencies: ["RUB", "USD", "EUR", "KZT", "KGS"],
+      sections,
     };
     return delay(res, 120);
   }
@@ -330,7 +336,11 @@ export async function mockRequest(method: string, rawPath: string, body: unknown
     const hideGhost = q.get("hide_ghost") === "true";
     const onlySalary = q.get("only_with_salary") === "true";
     const sort = q.get("sort") ?? "date";
+    const category = q.get("category") ?? "it";
+    const kind = q.get("kind");
     const list = MOCK_VACANCIES.filter((v) => {
+      if (category !== "all" && (v.category ?? "it") !== category) return false;
+      if (kind && (v.kind ?? "job") !== kind) return false;
       if (text) {
         const hay = `${v.title} ${v.company.name} ${v.tags.join(" ")} ${v.description_text}`.toLowerCase();
         if (!text.split(/\s+/).every((w) => hay.includes(w))) return false;

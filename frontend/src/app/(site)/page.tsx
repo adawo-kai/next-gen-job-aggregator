@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Ghost, Layers, ListChecks, Send, Sparkles, Target } from "lucide-react";
 import { SearchPage } from "@/components/search/search-page";
+import { HomeHero } from "@/components/search/home-hero";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL, BOT_URL } from "@/lib/site";
 import { jsonLdString } from "@/lib/seo";
 
@@ -21,11 +22,15 @@ const FEATURES = [
   { icon: Send, title: "Telegram-бот", text: "Мгновенные уведомления о подходящих вакансиях и мини-приложение прямо в Telegram." },
 ];
 
-/** Placeholder with the search bar's footprint while the interactive search hydrates (no layout shift). */
+/** Server-rendered while the interactive search hydrates: the same switcher + hero (crawlers see the heading)
+    and the search bar's footprint (no layout shift). */
 function SearchFallback() {
   return (
-    <div className="pb-8 sm:pb-10">
-      <div className="mx-auto mt-8 h-[58px] max-w-2xl rounded-2xl border border-border-strong bg-elevated/95" />
+    <div data-section="it">
+      <HomeHero category="it" />
+      <div className="pb-8 sm:pb-10">
+        <div className="mx-auto mt-5 h-[58px] max-w-2xl rounded-2xl border border-border-strong bg-elevated/95 sm:mt-8" />
+      </div>
     </div>
   );
 }
@@ -44,27 +49,6 @@ export default function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(websiteLd) }} />
-      {/* server-rendered: crawlers see the heading and intro without running JavaScript */}
-      <section className="relative pt-0 text-center sm:pt-12">
-        <div className="mx-auto mb-5 hidden max-w-full items-center gap-2 rounded-full border bg-card/60 px-3 py-1 text-[12px] text-muted-foreground backdrop-blur sm:inline-flex">
-          <span className="relative flex h-1.5 w-1.5 shrink-0">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          </span>
-          <span>
-            Habr Карьера · GeekJob · DevKG · Telegram<span className="hidden sm:inline"> — обновляется каждые 20 минут</span>
-          </span>
-        </div>
-        <h1 className="mx-auto max-w-3xl text-balance text-[27px] font-semibold leading-[1.15] tracking-[-0.03em] sm:text-6xl sm:leading-none sm:tracking-[-0.035em]">
-          <span className="text-gradient">Все IT-вакансии.</span>
-          <br />
-          <span className="text-brand">Без дублей и воды.</span>
-        </h1>
-        <p className="mx-auto mt-4 hidden max-w-xl text-balance text-[15px] leading-relaxed text-muted-foreground sm:block sm:text-base">
-          Склеиваем дубли, выжимаем суть и показываем, насколько вакансия подходит вашему резюме.
-        </p>
-      </section>
-
       {/* target of the «Перейти к вакансиям» skip link */}
       <div id="vacancies" tabIndex={-1} className="scroll-mt-16 outline-none">
         <Suspense fallback={<SearchFallback />}>
