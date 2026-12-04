@@ -4,13 +4,25 @@ Base URL: `http://localhost:8000/api/v1`. All JSON. Auth: `Authorization: Bearer
 Endpoints marked (auth) need a token; vacancies search works anonymously (match_score = null without auth).
 
 ## Auth
-- `POST /auth/register` `{email, password}` → `Tokens`
-- `POST /auth/login` `{email, password}` → `Tokens`
+- `POST /auth/register` `{email, password}` → 201 `{verification_required: true, email}`: an activation link is mailed, no tokens yet. (`Tokens` when `EMAIL_VERIFICATION_REQUIRED=false`.)
+- `POST /auth/login` `{email, password}` → `Tokens`, or `{two_factor_required: true, challenge_token}` when 2FA is on. 403 until the e-mail is confirmed.
 - `POST /auth/refresh` `{refresh_token}` → `Tokens` (rotation; reused refresh → 401 and whole family revoked)
-- `GET /auth/me` (auth) → `{id, email, telegram_linked: bool, created_at}`
+- `GET /auth/me` (auth) → `{id, email, telegram_linked: bool, email_verified: bool, two_factor_enabled: bool, created_at}`
 - `POST /auth/telegram/link` (auth) → `{deep_link: "https://t.me/<bot>?start=<token>", expires_at}`
 
 `Tokens = {access_token, refresh_token, token_type: "bearer", expires_in: 900}`
+
+### E-mail activation
+- `POST /auth/email/verify` `{token}` → `Tokens` (or a 2FA challenge). Token from the link `/verify-email?token=…`: a JWT bound to the user id and address, valid 24h. 400 invalid/expired, 409 already confirmed.
+- `POST /auth/email/resend` `{email}` → 202 `{ok: true}`. Same answer for unknown addresses.
+- Accounts that existed before migration 0005 are marked confirmed. A password reset also confirms the address.
+
+### Two-factor authentication (TOTP, RFC 6238)
+- `POST /auth/2fa/setup` (auth) → `{secret, otpauth_uri, qr}` (`qr` is an SVG data URI). Not for Telegram accounts.
+- `POST /auth/2fa/enable` (auth) `{code}` → `{enabled: true, backup_codes: string[10]}`. The codes are shown once; only their SHA-256 hashes are stored.
+- `POST /auth/2fa/verify` `{challenge_token, code}` → `Tokens`. Second login step; `code` is a 6-digit TOTP or a backup code (`xxxx-xxxx`, single use). The challenge lives 5 min and allows 5 attempts. Each TOTP code is accepted once (replay protection), and a ±30 s clock drift is tolerated.
+- `POST /auth/2fa/disable` (auth) `{password, code}` → `{enabled: false}`. `POST /auth/2fa/backup-codes` (auth) `{code}` → a new set. `GET /auth/2fa/status` (auth) → `{enabled, backup_codes_left}`.
+- With 2FA on, `/auth/password/reset` and `/auth/email/verify` also return a challenge instead of tokens.
 
 ### Telegram Mini App and account lifecycle
 - `POST /auth/telegram/webapp` `{init_data}` → `Tokens`. HMAC-checked Telegram initData (24h TTL); the account is created on first launch. `/auth/me` then has `email: null`, `display_name`, `telegram_username`, `photo_url`.

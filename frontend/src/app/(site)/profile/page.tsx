@@ -16,6 +16,7 @@ import { PreferencesCard } from "@/components/profile/preferences-card";
 import { TelegramCard } from "@/components/profile/telegram-card";
 import { SubscriptionsCard } from "@/components/profile/subscriptions-card";
 import { AccountCard } from "@/components/profile/account-card";
+import { TwoFactorCard } from "@/components/profile/two-factor-card";
 
 const fade = (i: number) => ({
   initial: { opacity: 0, y: 12 },
@@ -107,7 +108,10 @@ export default function ProfilePage() {
           <motion.div {...fade(4)} id="subscriptions" className="scroll-mt-20">
             <SubscriptionsCard />
           </motion.div>
-          <motion.div {...fade(5)}>
+          <motion.div {...fade(5)} id="security" className="scroll-mt-20">
+            <TwoFactorCard />
+          </motion.div>
+          <motion.div {...fade(6)}>
             <AccountCard />
           </motion.div>
         </div>

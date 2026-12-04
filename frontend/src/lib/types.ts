@@ -16,6 +16,27 @@ export interface Tokens {
   expires_in: number;
 }
 
+/** Sign-up with e-mail activation on: no tokens until the link from the e-mail is opened. */
+export interface VerificationSent {
+  verification_required: true;
+  email: string;
+}
+
+/** Password was right, but 2FA is on: exchange the challenge + a code at /auth/2fa/verify. */
+export interface TwoFactorChallenge {
+  two_factor_required: true;
+  challenge_token: string;
+}
+
+export type AuthResult = Tokens | VerificationSent | TwoFactorChallenge;
+
+export interface TwoFactorSetup {
+  secret: string;
+  otpauth_uri: string;
+  /** data:image/svg+xml QR code */
+  qr: string;
+}
+
 export interface Me {
   id: number | string;
   /** null for accounts created from the Telegram Mini App */
@@ -25,6 +46,8 @@ export interface Me {
   display_name?: string | null;
   telegram_username?: string | null;
   photo_url?: string | null;
+  email_verified?: boolean;
+  two_factor_enabled?: boolean;
 }
 
 export interface Profile {

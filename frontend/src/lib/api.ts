@@ -2,6 +2,7 @@
 
 import { toast } from "sonner";
 import type {
+  AuthResult,
   Category,
   MarketAnalytics,
   MatchExplanation,
@@ -17,6 +18,7 @@ import type {
   TrackerEvent,
   TrackerItem,
   TrackerStatus,
+  TwoFactorSetup,
   VacancyCard,
   VacancyDetail,
   VacancyFilters,
@@ -195,7 +197,7 @@ async function parseError(res: Response): Promise<ApiError> {
 const isMockToken = (t: string | null) => !!t && t.startsWith("mock");
 
 // endpoints that issue tokens themselves: a 401 there must not trigger a refresh round-trip
-const NO_REFRESH = /^\/auth\/(login|register|refresh|telegram\/|password\/(forgot|reset)|logout$)/;
+const NO_REFRESH = /^\/auth\/(login|register|refresh|telegram\/|password\/(forgot|reset)|email\/|2fa\/verify|logout$)/;
 
 /** Rate limiting (429 + Retry-After) can come from any endpoint: one deduplicated, friendly toast. */
 function notifyRateLimited(res: Response) {
@@ -276,8 +278,24 @@ export function filtersToQuery(f: VacancyFilters, extra: Record<string, string |
 /* ---------------- typed endpoints ---------------- */
 
 export const api = {
-  login: (email: string, password: string) => request<Tokens>("/auth/login", { method: "POST", body: { email, password } }),
-  register: (email: string, password: string) => request<Tokens>("/auth/register", { method: "POST", body: { email, password } }),
+  /** Tokens, or a 2FA challenge when two-factor is on. 403 while the e-mail is not confirmed. */
+  login: (email: string, password: string) => request<AuthResult>("/auth/login", { method: "POST", body: { email, password } }),
+  /** With e-mail activation on, returns {verification_required} and mails a link instead of tokens. */
+  register: (email: string, password: string) => request<AuthResult>("/auth/register", { method: "POST", body: { email, password } }),
+  /** Activates the account by the token from the e-mail and signs in. 400 invalid/expired, 409 already confirmed. */
+  verifyEmail: (token: string) => request<AuthResult>("/auth/email/verify", { method: "POST", body: { token } }),
+  /** Always 202: never reveals whether the address exists. */
+  resendVerification: (email: string) => request<{ ok: boolean }>("/auth/email/resend", { method: "POST", body: { email } }),
+
+  /* two-factor authentication (TOTP) */
+  twoFactorVerify: (challenge_token: string, code: string) =>
+    request<Tokens>("/auth/2fa/verify", { method: "POST", body: { challenge_token, code } }),
+  twoFactorStatus: () => request<{ enabled: boolean; backup_codes_left: number }>("/auth/2fa/status"),
+  twoFactorSetup: () => request<TwoFactorSetup>("/auth/2fa/setup", { method: "POST", body: {} }),
+  twoFactorEnable: (code: string) => request<{ enabled: true; backup_codes: string[] }>("/auth/2fa/enable", { method: "POST", body: { code } }),
+  twoFactorDisable: (password: string, code: string) =>
+    request<{ enabled: false }>("/auth/2fa/disable", { method: "POST", body: { password, code } }),
+  twoFactorBackupCodes: (code: string) => request<{ backup_codes: string[] }>("/auth/2fa/backup-codes", { method: "POST", body: { code } }),
   me: () => request<Me>("/auth/me"),
   /** Mini App sign-in: exchanges signed `Telegram.WebApp.initData` for tokens (account is created on first launch). */
   telegramWebApp: (initData: string) =>
@@ -288,7 +306,7 @@ export const api = {
   /** Always 202 {ok: true}: the backend never reveals whether the email exists. */
   forgotPassword: (email: string) => request<{ ok: boolean }>("/auth/password/forgot", { method: "POST", body: { email } }),
   /** Sets a new password by the emailed token and signs in. 400 {detail} when the token is invalid/expired. */
-  resetPassword: (token: string, password: string) => request<Tokens>("/auth/password/reset", { method: "POST", body: { token, password } }),
+  resetPassword: (token: string, password: string) => request<AuthResult>("/auth/password/reset", { method: "POST", body: { token, password } }),
   /** Revokes every other session; the returned tokens replace the current ones. */
   changePassword: (current_password: string, new_password: string) =>
     request<Tokens>("/auth/password/change", { method: "POST", body: { current_password, new_password } }),

@@ -191,6 +191,13 @@ class User(Base):
     photo_url: Mapped[str | None] = mapped_column(Text)
     # bumped by "log out everywhere" / password change: access tokens carry it and die immediately
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # account activation: false until the link from the sign-up e-mail is opened
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # 2FA (TOTP): secret is set at setup, enabled only after the first valid code
+    totp_secret: Mapped[str | None] = mapped_column(String(64))
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)  # replay protection: each code works once
+    totp_backup_codes: Mapped[list[str]] = mapped_column(ARRAY(String(64)), default=list, server_default="{}")
     created_at: Mapped[datetime] = now_col()
 
     desired_salary: Mapped[int | None] = mapped_column(Integer)

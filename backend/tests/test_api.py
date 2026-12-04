@@ -418,3 +418,88 @@ async def test_register_password_rules(client):
     weak = await client.post("/api/v1/auth/register", json={"email": f"w{uuid.uuid4().hex[:8]}@t.dev", "password": "12345678"})
     short = await client.post("/api/v1/auth/register", json={"email": f"s{uuid.uuid4().hex[:8]}@t.dev", "password": "abc12"})
     assert weak.status_code == 422 and short.status_code == 422
+
+
+async def test_email_verification_activation(client, monkeypatch):
+    """Sign-up mails an activation link; the account cannot sign in until the link is opened (once)."""
+    from app import verification
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "email_verification_required", True)
+    mails: list[tuple[str, str]] = []
+
+    async def fake_mail(to, subject, text, html=None):
+        mails.append((to, text))
+        return True
+
+    monkeypatch.setattr(verification, "send_mail", fake_mail)
+    email = f"ver{uuid.uuid4().hex[:8]}@test.dev"
+    r = await client.post("/api/v1/auth/register", json={"email": email, "password": "verify-pass1"})
+    assert r.status_code == 201 and r.json() == {"verification_required": True, "email": email}
+    assert "access_token" not in r.json()
+    assert len(mails) == 1 and mails[0][0] == email
+    token = mails[0][1].split("token=")[1].split()[0]
+
+    # inactive account: correct password still refused with 403
+    assert (await client.post("/api/v1/auth/login", json={"email": email, "password": "verify-pass1"})).status_code == 403
+    # resend: same answer for unknown e-mails, no mail sent to them
+    assert (await client.post("/api/v1/auth/email/resend", json={"email": "nobody@test.dev"})).status_code == 202
+    assert (await client.post("/api/v1/auth/email/resend", json={"email": email})).status_code == 202
+    assert len(mails) == 2
+
+    assert (await client.post("/api/v1/auth/email/verify", json={"token": "x" * 40})).status_code == 400
+    ok = await client.post("/api/v1/auth/email/verify", json={"token": token})
+    assert ok.status_code == 200 and ok.json()["access_token"]
+    assert (await client.post("/api/v1/auth/email/verify", json={"token": token})).status_code == 409  # single use
+    me = (await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {ok.json()['access_token']}"})).json()
+    assert me["email_verified"] is True and me["two_factor_enabled"] is False
+    assert (await client.post("/api/v1/auth/login", json={"email": email, "password": "verify-pass1"})).status_code == 200
+
+
+async def test_two_factor_totp(client):
+    """Setup → enable with a code → login needs a second step → backup codes → disable."""
+    import time
+
+    from app import totp
+
+    email = f"tfa{uuid.uuid4().hex[:8]}@test.dev"
+    creds = {"email": email, "password": "twofactor-1"}
+    t = (await client.post("/api/v1/auth/register", json=creds)).json()
+    hdr = {"Authorization": f"Bearer {t['access_token']}"}
+
+    setup = (await client.post("/api/v1/auth/2fa/setup", headers=hdr)).json()
+    secret = setup["secret"]
+    assert setup["otpauth_uri"].startswith("otpauth://totp/") and setup["qr"].startswith("data:image/svg+xml")
+    assert (await client.post("/api/v1/auth/2fa/enable", headers=hdr, json={"code": "abcdef"})).status_code == 400
+    code = totp.current_code(secret)
+    en = await client.post("/api/v1/auth/2fa/enable", headers=hdr, json={"code": code})
+    assert en.status_code == 200, en.text
+    backup = en.json()["backup_codes"]
+    assert len(backup) == 10
+    assert (await client.get("/api/v1/auth/2fa/status", headers=hdr)).json() == {"enabled": True, "backup_codes_left": 10}
+
+    # password alone is not enough any more
+    step1 = (await client.post("/api/v1/auth/login", json=creds)).json()
+    assert step1["two_factor_required"] is True and "access_token" not in step1
+    ch = step1["challenge_token"]
+    assert (await client.post("/api/v1/auth/2fa/verify", json={"challenge_token": ch, "code": "abc123"})).status_code == 400
+    # the code already used to enable cannot be replayed
+    assert (await client.post("/api/v1/auth/2fa/verify", json={"challenge_token": ch, "code": code})).status_code == 400
+    nxt = totp.current_code(secret, at=time.time() + 30)
+    ok = await client.post("/api/v1/auth/2fa/verify", json={"challenge_token": ch, "code": nxt})
+    assert ok.status_code == 200 and ok.json()["access_token"]
+    assert (await client.post("/api/v1/auth/2fa/verify", json={"challenge_token": "x" * 40, "code": nxt})).status_code == 401
+
+    # a backup code works once
+    ch2 = (await client.post("/api/v1/auth/login", json=creds)).json()["challenge_token"]
+    assert (await client.post("/api/v1/auth/2fa/verify", json={"challenge_token": ch2, "code": backup[0]})).status_code == 200
+    ch3 = (await client.post("/api/v1/auth/login", json=creds)).json()["challenge_token"]
+    assert (await client.post("/api/v1/auth/2fa/verify", json={"challenge_token": ch3, "code": backup[0]})).status_code == 400
+
+    hdr = {"Authorization": f"Bearer {ok.json()['access_token']}"}
+    assert (await client.get("/api/v1/auth/me", headers=hdr)).json()["two_factor_enabled"] is True
+    bad = await client.post("/api/v1/auth/2fa/disable", headers=hdr, json={"password": "wrong", "code": backup[1]})
+    assert bad.status_code == 400
+    off = await client.post("/api/v1/auth/2fa/disable", headers=hdr, json={"password": "twofactor-1", "code": backup[1]})
+    assert off.status_code == 200 and off.json() == {"enabled": False}
+    assert "access_token" in (await client.post("/api/v1/auth/login", json=creds)).json()

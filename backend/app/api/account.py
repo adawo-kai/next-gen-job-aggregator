@@ -1,4 +1,4 @@
-"""Account lifecycle: password reset/change, logout (one / all devices), data export, account deletion."""
+"""Account lifecycle: e-mail confirmation, password reset/change, logout (one / all devices), data export, account deletion."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import jwt
 
-from app.api.auth import TG_EMAIL_DOMAIN, TokensOut, _rate_limit
+from app.api.auth import TG_EMAIL_DOMAIN, TokensOut, TwoFactorChallengeOut, _rate_limit, tokens_or_challenge
 from app.config import get_settings
 from app.db import get_session
 from app.mailer import send_mail
@@ -30,6 +30,8 @@ from app.models import (
 )
 from app.observability import log
 from app.security import ALGO, current_user, hash_password, issue_tokens, revoke_all_sessions, verify_password
+from app.verification import read_token as read_verify_token
+from app.verification import send_verification
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 RESET_TTL = timedelta(hours=1)
@@ -61,6 +63,34 @@ class DeleteIn(BaseModel):
     confirm: str
 
 
+class VerifyEmailIn(BaseModel):
+    token: str = Field(min_length=20, max_length=2000)
+
+
+@router.post("/email/verify", response_model=TokensOut | TwoFactorChallengeOut,
+             summary="Activate the account with the link from the sign-up e-mail and sign in")
+async def verify_email(body: VerifyEmailIn, request: Request, session: AsyncSession = Depends(get_session)):
+    await _rate_limit(request, "email-verify", limit=20, window=900)
+    data = read_verify_token(body.token)
+    user = await session.get(User, int(data["sub"])) if data else None
+    if user is None or user.email != data.get("email"):
+        raise HTTPException(400, "Ссылка недействительна или устарела — запросите новое письмо")
+    if user.email_verified:
+        raise HTTPException(409, "Email уже подтверждён — просто войдите")
+    user.email_verified = True
+    log.info("email_verified", user_id=user.id)
+    return await tokens_or_challenge(session, user)
+
+
+@router.post("/email/resend", status_code=202, summary="Send the activation link again (no user enumeration)")
+async def resend_verification(body: ForgotIn, request: Request, session: AsyncSession = Depends(get_session)):
+    await _rate_limit(request, "email-resend", limit=5, window=900)
+    user = await session.scalar(select(User).where(User.email == body.email.lower()))
+    if user is not None and not user.email_verified and not user.email.endswith(TG_EMAIL_DOMAIN):
+        await send_verification(user)
+    return {"ok": True}
+
+
 @router.post("/password/forgot", status_code=202, summary="Send a password reset link (no user enumeration)")
 async def forgot(body: ForgotIn, request: Request, session: AsyncSession = Depends(get_session)):
     await _rate_limit(request, "pwd-forgot", limit=5, window=900)
@@ -81,7 +111,8 @@ async def forgot(body: ForgotIn, request: Request, session: AsyncSession = Depen
     return {"ok": True}
 
 
-@router.post("/password/reset", response_model=TokensOut, summary="Set a new password with a reset token")
+@router.post("/password/reset", response_model=TokensOut | TwoFactorChallengeOut,
+             summary="Set a new password with a reset token (2FA, if on, is still required to sign in)")
 async def reset(body: ResetIn, request: Request, session: AsyncSession = Depends(get_session)):
     await _rate_limit(request, "pwd-reset", limit=10, window=900)
     row = await session.scalar(select(PasswordReset).where(PasswordReset.token_hash == _hash(body.token)))
@@ -93,9 +124,10 @@ async def reset(body: ResetIn, request: Request, session: AsyncSession = Depends
     row.used = True
     await session.execute(update(PasswordReset).where(PasswordReset.user_id == user.id).values(used=True))
     user.password_hash = hash_password(body.password)
+    user.email_verified = True  # the reset link proved the address
     await revoke_all_sessions(session, user)
     log.info("password_reset", user_id=user.id)
-    return await issue_tokens(session, user)
+    return await tokens_or_challenge(session, user)
 
 
 @router.post("/password/change", response_model=TokensOut, summary="Change password; other sessions are revoked")

@@ -19,6 +19,8 @@ from app.deps import get_redis
 from app.models import User
 from app.ratelimit import client_ip
 from app.security import current_user, hash_password, issue_tokens, rotate_refresh, verify_password
+from app.totp import issue_challenge
+from app.verification import send_verification
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -75,24 +77,55 @@ async def _rate_limit(request: Request, key: str, limit: int = 10, window: int =
         pass  # limiter must never take auth down
 
 
-@router.post("/register", response_model=TokensOut, status_code=201)
+class VerificationSentOut(BaseModel):
+    verification_required: bool = True
+    email: str
+
+
+class TwoFactorChallengeOut(BaseModel):
+    two_factor_required: bool = True
+    challenge_token: str
+
+
+NOT_VERIFIED = "Подтвердите email: мы отправили письмо со ссылкой при регистрации"
+
+
+async def tokens_or_challenge(session: AsyncSession, user: User) -> dict:
+    """Final step of every password-based sign-in: with 2FA on, the client must also pass a code."""
+    if user.totp_enabled:
+        await session.commit()
+        return {"two_factor_required": True, "challenge_token": issue_challenge(user.id, user.token_version or 0)}
+    return await issue_tokens(session, user)
+
+
+@router.post("/register", response_model=TokensOut | VerificationSentOut, status_code=201,
+             summary="Create an account; with e-mail verification on, an activation link is mailed instead of tokens")
 async def register(body: RegisterIn, request: Request, session: AsyncSession = Depends(get_session)):
     await _rate_limit(request, "register")
     if await session.scalar(select(User).where(User.email == body.email.lower())):
         raise HTTPException(409, "Этот email уже зарегистрирован — войдите или восстановите пароль")
-    user = User(email=body.email.lower(), password_hash=hash_password(body.password), work_formats=[], skills=[], stop_words=[], hidden_vacancies=[])
+    required = get_settings().email_verification_required
+    user = User(email=body.email.lower(), password_hash=hash_password(body.password), email_verified=not required,
+                work_formats=[], skills=[], stop_words=[], hidden_vacancies=[])
     session.add(user)
     await session.flush()
+    if required:
+        await session.commit()
+        await send_verification(user)
+        return {"verification_required": True, "email": user.email}
     return await issue_tokens(session, user)
 
 
-@router.post("/login", response_model=TokensOut)
+@router.post("/login", response_model=TokensOut | TwoFactorChallengeOut,
+             summary="Password sign-in; 403 until the e-mail is confirmed; returns a 2FA challenge when 2FA is on")
 async def login(body: Credentials, request: Request, session: AsyncSession = Depends(get_session)):
     await _rate_limit(request, "login")
     user = await session.scalar(select(User).where(User.email == body.email.lower()))
     if user is None or not verify_password(body.password, user.password_hash):
         raise HTTPException(401, "Неверный email или пароль")
-    return await issue_tokens(session, user)
+    if not user.email_verified and get_settings().email_verification_required:
+        raise HTTPException(403, NOT_VERIFIED)
+    return await tokens_or_challenge(session, user)
 
 
 @router.post("/refresh", response_model=TokensOut)
@@ -105,6 +138,7 @@ async def me(user: User = Depends(current_user)):
     return {"id": user.id, "email": None if user.email.endswith(TG_EMAIL_DOMAIN) else user.email,
             "telegram_linked": user.telegram_chat_id is not None, "display_name": user.display_name,
             "telegram_username": user.telegram_username, "photo_url": user.photo_url,
+            "email_verified": bool(user.email_verified), "two_factor_enabled": bool(user.totp_enabled),
             "created_at": user.created_at.isoformat()}
 
 

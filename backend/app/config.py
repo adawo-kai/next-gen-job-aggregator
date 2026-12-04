@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     smtp_url: str | None = None
     mail_from: str = "JobRadar <noreply@localhost>"
     public_url: str = "http://localhost:3000"  # used in e-mail links
+    # new accounts must confirm their e-mail before they can sign in
+    email_verification_required: bool = True
+    # name shown in authenticator apps for 2FA
+    totp_issuer: str = "JobRadar"
 
     # error monitoring
     sentry_dsn: str | None = None

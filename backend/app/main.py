@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from app.api import account, analytics, auth, profile, subscriptions, tracker, vacancies
+from app.api import account, analytics, auth, profile, subscriptions, tracker, twofactor, vacancies
 from app.config import get_settings
 from app.db import ping_db
 from app.deps import get_redis
@@ -63,7 +63,7 @@ async def access_log(request: Request, call_next):
 
 
 api = APIRouter(prefix="/api/v1")
-for r in (auth.router, account.router, vacancies.router, profile.router, tracker.router, subscriptions.router, analytics.router):
+for r in (auth.router, account.router, twofactor.router, vacancies.router, profile.router, tracker.router, subscriptions.router, analytics.router):
     api.include_router(r)
 
 

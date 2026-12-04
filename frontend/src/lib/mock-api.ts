@@ -272,6 +272,12 @@ export async function mockRequest(method: string, rawPath: string, body: unknown
     return delay({ access_token: `mock.${Date.now()}`, refresh_token: `mockr.${Date.now()}`, token_type: "bearer", expires_in: 900 });
   }
   if (path === "/auth/logout" || path === "/auth/logout-all") return delay(undefined);
+  if (path === "/auth/email/resend") return delay({ ok: true });
+  if (path === "/auth/2fa/status") {
+    needAuth();
+    return delay({ enabled: false, backup_codes_left: 0 });
+  }
+  if (path.startsWith("/auth/2fa/") || path === "/auth/email/verify") throw new MockHttpError(503, "В демо-режиме 2FA и подтверждение почты недоступны");
   if (path === "/auth/me/export") {
     needAuth();
     return delay({ exported_at: new Date().toISOString(), profile: s.profile, tracker: s.tracker, subscriptions: s.subscriptions });
