@@ -111,8 +111,8 @@ export function Avatar({ src, name, size = 40, rounded = "full" }: { src?: strin
   const [broken, setBroken] = useState(false);
   const radius = rounded === "full" ? "rounded-full" : "rounded-[10px]";
   if (src && !broken)
-    // eslint-disable-next-line @next/next/no-img-element
     return (
+      // eslint-disable-next-line @next/next/no-img-element -- arbitrary third-party hosts, tiny avatars
       <img
         src={src}
         alt=""

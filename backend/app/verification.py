@@ -32,6 +32,18 @@ def read_token(token: str) -> dict | None:
     return data if data.get("type") == "email_verify" else None
 
 
+async def send_already_registered(user: User) -> bool:
+    """Someone signed up with an address that already has an account: tell the owner, reveal nothing to the form."""
+    base = get_settings().public_url.rstrip("/")
+    text = (f"Здравствуйте!\n\nКто-то пытался зарегистрироваться на JobRadar с вашим адресом, но аккаунт уже есть.\n"
+            f"Войти: {base}/login\nЗабыли пароль: {base}/forgot-password\n\n"
+            f"Если это были не вы — ничего делать не нужно, ваш аккаунт в безопасности.")
+    page = (f"<p>Здравствуйте!</p><p>Кто-то пытался зарегистрироваться на JobRadar с вашим адресом, но аккаунт уже есть.</p>"
+            f"<p><a href=\"{html.escape(base)}/login\">Войти</a> · <a href=\"{html.escape(base)}/forgot-password\">Забыли пароль?</a></p>"
+            f"<p style=\"color:#888\">Если это были не вы — ничего делать не нужно, ваш аккаунт в безопасности.</p>")
+    return await send_mail(user.email, "Попытка регистрации — JobRadar", text, page)
+
+
 async def send_verification(user: User) -> bool:
     link = f"{get_settings().public_url.rstrip('/')}/verify-email?token={make_token(user)}"
     text = (f"Здравствуйте!\n\nВы зарегистрировались на JobRadar. Подтвердите почту, чтобы активировать аккаунт.\n"

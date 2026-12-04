@@ -251,9 +251,9 @@ function GateScreen({ phase, message, onRetry }: { phase: Exclude<Phase, "boot" 
               Открыть @{BOT_USERNAME}
             </Button>
           </a>
-          <a href="/" className="mt-3 text-[15px] font-medium text-[var(--tg-link)]">
+          <Link href="/" className="mt-3 text-[15px] font-medium text-[var(--tg-link)]">
             Перейти на сайт
-          </a>
+          </Link>
         </>
       )}
       {phase === "expired" && (

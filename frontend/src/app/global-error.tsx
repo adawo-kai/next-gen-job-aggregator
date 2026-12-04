@@ -26,6 +26,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
             >
               Повторить
             </button>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the root layout crashed: a full reload is the point */}
             <a href="/" style={{ height: 44, padding: "0 20px", borderRadius: 12, background: "#121218", color: "#ededf0", fontSize: 15, fontWeight: 500, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
               На главную
             </a>

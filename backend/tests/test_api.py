@@ -77,8 +77,15 @@ async def test_currency_conversion_filter(client):
 
 
 async def test_vacancy_detail_dedup_and_ghost(client):
-    items = (await client.get("/api/v1/vacancies", params={"limit": 100})).json()["items"]
-    merged = next(i for i in items if len(i["sources"]) > 1)
+    # live collectors keep adding fresh vacancies on top: walk pages until a merged (multi-source) one shows up
+    merged, cursor = None, None
+    for _ in range(30):
+        page = (await client.get("/api/v1/vacancies", params={"limit": 100, **({"cursor": cursor} if cursor else {})})).json()
+        merged = next((i for i in page["items"] if len(i["sources"]) > 1), None)
+        cursor = page.get("next_cursor")
+        if merged or not cursor:
+            break
+    assert merged, "no merged vacancy in the dataset"
     d = (await client.get(f"/api/v1/vacancies/{merged['id']}")).json()
     assert d["dedup"]["cluster_size"] >= 2 and d["dedup"]["merged"][1]["reason"]
     assert d["summary"] is not None and d["enrichment"]["method"] in ("rules", "llm")
@@ -248,7 +255,7 @@ async def test_telegram_bot_linking_and_buttons(client, auth):
     assert (await client.get("/api/v1/auth/me", headers=h(auth))).json()["telegram_linked"] is False
 
 
-def test_circuit_breaker_opens_after_threshold():
+async def test_circuit_breaker_opens_after_threshold():  # async only to share the module-wide asyncio mark
     from app.worker import CircuitBreaker, settings
 
     try:
@@ -451,6 +458,10 @@ async def test_email_verification_activation(client, monkeypatch):
     ok = await client.post("/api/v1/auth/email/verify", json={"token": token})
     assert ok.status_code == 200 and ok.json()["access_token"]
     assert (await client.post("/api/v1/auth/email/verify", json={"token": token})).status_code == 409  # single use
+    # signing up again with a taken address: the same answer as a new sign-up (no account probing), owner gets a mail
+    again = await client.post("/api/v1/auth/register", json={"email": email, "password": "another-pass2"})
+    assert again.status_code == 201 and again.json() == {"verification_required": True, "email": email}
+    assert len(mails) == 3 and "аккаунт уже есть" in mails[2][1]
     me = (await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {ok.json()['access_token']}"})).json()
     assert me["email_verified"] is True and me["two_factor_enabled"] is False
     assert (await client.post("/api/v1/auth/login", json={"email": email, "password": "verify-pass1"})).status_code == 200
@@ -489,6 +500,8 @@ async def test_two_factor_totp(client):
     ok = await client.post("/api/v1/auth/2fa/verify", json={"challenge_token": ch, "code": nxt})
     assert ok.status_code == 200 and ok.json()["access_token"]
     assert (await client.post("/api/v1/auth/2fa/verify", json={"challenge_token": "x" * 40, "code": nxt})).status_code == 401
+    # a challenge that already produced tokens is spent, even with another valid code (backup code is not consumed)
+    assert (await client.post("/api/v1/auth/2fa/verify", json={"challenge_token": ch, "code": backup[5]})).status_code == 401
 
     # a backup code works once
     ch2 = (await client.post("/api/v1/auth/login", json=creds)).json()["challenge_token"]

@@ -4,7 +4,7 @@ Base URL: `http://localhost:8000/api/v1`. All JSON. Auth: `Authorization: Bearer
 Endpoints marked (auth) need a token; vacancies search works anonymously (match_score = null without auth).
 
 ## Auth
-- `POST /auth/register` `{email, password}` → 201 `{verification_required: true, email}`: an activation link is mailed, no tokens yet. (`Tokens` when `EMAIL_VERIFICATION_REQUIRED=false`.)
+- `POST /auth/register` `{email, password}` → 201 `{verification_required: true, email}`: an activation link is mailed, no tokens yet. (`Tokens` when `EMAIL_VERIFICATION_REQUIRED=false`.) A taken address gets the same 201 answer (the owner is mailed instead), so the form cannot be used to probe accounts; 409 only with verification off.
 - `POST /auth/login` `{email, password}` → `Tokens`, or `{two_factor_required: true, challenge_token}` when 2FA is on. 403 until the e-mail is confirmed.
 - `POST /auth/refresh` `{refresh_token}` → `Tokens` (rotation; reused refresh → 401 and whole family revoked)
 - `GET /auth/me` (auth) → `{id, email, telegram_linked: bool, email_verified: bool, two_factor_enabled: bool, created_at}`
@@ -22,6 +22,7 @@ Endpoints marked (auth) need a token; vacancies search works anonymously (match_
 - `POST /auth/2fa/enable` (auth) `{code}` → `{enabled: true, backup_codes: string[10]}`. The codes are shown once; only their SHA-256 hashes are stored.
 - `POST /auth/2fa/verify` `{challenge_token, code}` → `Tokens`. Second login step; `code` is a 6-digit TOTP or a backup code (`xxxx-xxxx`, single use). The challenge lives 5 min and allows 5 attempts. Each TOTP code is accepted once (replay protection), and a ±30 s clock drift is tolerated.
 - `POST /auth/2fa/disable` (auth) `{password, code}` → `{enabled: false}`. `POST /auth/2fa/backup-codes` (auth) `{code}` → a new set. `GET /auth/2fa/status` (auth) → `{enabled, backup_codes_left}`.
+- A challenge is single-use: once it has produced tokens it is spent.
 - With 2FA on, `/auth/password/reset` and `/auth/email/verify` also return a challenge instead of tokens.
 
 ### Telegram Mini App and account lifecycle

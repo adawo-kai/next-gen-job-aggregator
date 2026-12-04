@@ -20,7 +20,7 @@ from app.models import User
 from app.ratelimit import client_ip
 from app.security import current_user, hash_password, issue_tokens, rotate_refresh, verify_password
 from app.totp import issue_challenge
-from app.verification import send_verification
+from app.verification import send_already_registered, send_verification
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -88,6 +88,8 @@ class TwoFactorChallengeOut(BaseModel):
 
 
 NOT_VERIFIED = "Подтвердите email: мы отправили письмо со ссылкой при регистрации"
+# hashed once: login with an unknown e-mail still pays for one argon2 verify, so timing does not reveal accounts
+_DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
 async def tokens_or_challenge(session: AsyncSession, user: User) -> dict:
@@ -102,9 +104,18 @@ async def tokens_or_challenge(session: AsyncSession, user: User) -> dict:
              summary="Create an account; with e-mail verification on, an activation link is mailed instead of tokens")
 async def register(body: RegisterIn, request: Request, session: AsyncSession = Depends(get_session)):
     await _rate_limit(request, "register")
-    if await session.scalar(select(User).where(User.email == body.email.lower())):
-        raise HTTPException(409, "Этот email уже зарегистрирован — войдите или восстановите пароль")
     required = get_settings().email_verification_required
+    existing = await session.scalar(select(User).where(User.email == body.email.lower()))
+    if existing is not None:
+        if not required:
+            raise HTTPException(409, "Этот email уже зарегистрирован — войдите или восстановите пароль")
+        # same answer as a fresh sign-up, so the form cannot be used to probe who has an account;
+        # the owner gets a mail instead (a new activation link if they never confirmed)
+        if existing.email_verified:
+            await send_already_registered(existing)
+        elif not existing.email.endswith(TG_EMAIL_DOMAIN):
+            await send_verification(existing)
+        return {"verification_required": True, "email": existing.email}
     user = User(email=body.email.lower(), password_hash=hash_password(body.password), email_verified=not required,
                 work_formats=[], skills=[], stop_words=[], hidden_vacancies=[])
     session.add(user)
@@ -121,7 +132,10 @@ async def register(body: RegisterIn, request: Request, session: AsyncSession = D
 async def login(body: Credentials, request: Request, session: AsyncSession = Depends(get_session)):
     await _rate_limit(request, "login")
     user = await session.scalar(select(User).where(User.email == body.email.lower()))
-    if user is None or not verify_password(body.password, user.password_hash):
+    if user is None:
+        verify_password(body.password, _DUMMY_HASH)
+        raise HTTPException(401, "Неверный email или пароль")
+    if not verify_password(body.password, user.password_hash):
         raise HTTPException(401, "Неверный email или пароль")
     if not user.email_verified and get_settings().email_verification_required:
         raise HTTPException(403, NOT_VERIFIED)

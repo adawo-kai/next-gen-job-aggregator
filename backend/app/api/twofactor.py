@@ -113,6 +113,14 @@ async def regenerate_backup(body: CodeIn, request: Request, user: User = Depends
     return {"backup_codes": plain}
 
 
+async def _spend_challenge(jti: str) -> bool:
+    """Marks the challenge as used; False if it was already used (a stolen challenge cannot sign in twice)."""
+    try:
+        return bool(await get_redis().set(f"2fa:used:{jti}", "1", nx=True, ex=int(totp.CHALLENGE_TTL.total_seconds())))
+    except Exception:
+        return True  # Redis down: TOTP replay protection (totp_last_step) still holds
+
+
 async def _too_many_attempts(jti: str) -> bool:
     """Per-challenge attempt counter: 6 digits must not be brute-forced within the 5-minute challenge."""
     try:
@@ -140,6 +148,9 @@ async def verify(body: VerifyIn, request: Request, session: AsyncSession = Depen
     if not _check_code(user, body.code, allow_backup=True):
         await session.commit()
         raise HTTPException(400, "Неверный код")
+    if not await _spend_challenge(data["jti"]):
+        await session.rollback()
+        raise HTTPException(401, "Время на ввод кода вышло — войдите заново")
     if not user.totp_backup_codes:
         log.warning("2fa_backup_codes_exhausted", user_id=user.id)
     return await issue_tokens(session, user)

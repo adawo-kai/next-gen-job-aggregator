@@ -46,6 +46,18 @@ app.middleware("http")(rate_limit_middleware)
 
 
 @app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    h = response.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("Referrer-Policy", "no-referrer")
+    if request.url.path.startswith("/api/v1/auth"):
+        h["Cache-Control"] = "no-store"  # tokens, 2FA secrets and backup codes must never be cached
+    return response
+
+
+@app.middleware("http")
 async def access_log(request: Request, call_next):
     t0 = time.perf_counter()
     try:

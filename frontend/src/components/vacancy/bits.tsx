@@ -20,8 +20,8 @@ import { Badge, Button, Tooltip } from "@/components/ui/primitives";
 export function CompanyAvatar({ name, logo, size = 40 }: { name: string; logo?: string | null; size?: number }) {
   const hue = hashHue(name);
   if (logo)
-    // eslint-disable-next-line @next/next/no-img-element
     return (
+      // eslint-disable-next-line @next/next/no-img-element -- arbitrary third-party hosts, tiny avatars
       <img
         src={logo}
         alt={name}

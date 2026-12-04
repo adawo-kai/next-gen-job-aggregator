@@ -48,7 +48,7 @@ async def search_vacancies(
     # popular anonymous queries are cached in Redis (personalised ones are not)
     cache_key = None
     if user is None:
-        cache_key = "search:" + hashlib.md5(str(sorted(request.query_params.multi_items())).encode()).hexdigest()
+        cache_key = "search:" + hashlib.md5(str(sorted(request.query_params.multi_items())).encode(), usedforsecurity=False).hexdigest()
         try:
             if hit := await redis.get(cache_key):
                 return json.loads(hit)
