@@ -16,3 +16,4 @@ frontend/out/
 tehnical task
 frontend/.env*
 .coverage
+.vercel
