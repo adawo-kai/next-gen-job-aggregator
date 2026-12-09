@@ -26,6 +26,8 @@ type Seed = {
   hoursAgo: number;
   what: string[];
   conditions: string[];
+  category?: "it" | "design";
+  kind?: "job" | "project";
 };
 
 const FLAGS = {
@@ -70,6 +72,12 @@ const SEEDS: Seed[] = [
   { title: "Golang Developer", company: "Рога и Копыта Диджитал", trust: 22, from: null, to: null, grade: "senior", format: "office", city: "Москва", must: ["Go", "PostgreSQL", "Kafka", "Kubernetes", "React", "Python"], nice: ["Java"], sources: ["hh", "habr", "telegram"], water: 84, flags: ["wide_stack", "family", "hidden_salary", "overtime"], ghost: 14, hoursAgo: 60, what: ["Разработка различных сервисов", "Участие во всех этапах жизненного цикла", "Решение нестандартных задач"], conditions: ["Конкурентная зарплата", "Молодой дружный коллектив", "Карьерный рост"] },
   { title: "MLOps Engineer", company: "Сбер", trust: 82, from: 330000, to: 460000, grade: "senior", format: "remote", city: "Москва", must: ["Python", "Kubernetes", "MLflow", "Docker"], nice: ["Kubeflow", "Triton"], sources: ["habr", "telegram"], water: 18, hoursAgo: 13, what: ["Строить платформу обучения и деплоя моделей", "Автоматизировать мониторинг дрейфа", "Оптимизировать инференс на GPU"], conditions: ["Удалёнка", "Премии", "Доступ к GPU-кластеру"] },
   { title: "Junior Python Developer", company: "Selectel", trust: 84, from: 110000, to: 150000, grade: "junior", format: "hybrid", city: "Санкт-Петербург", must: ["Python", "SQL", "Git"], nice: ["FastAPI", "Docker"], sources: ["hh"], water: 19, hoursAgo: 0.5, what: ["Развивать API облачной панели", "Писать автотесты", "Разбираться в инфраструктуре дата-центров"], conditions: ["Гибрид", "Ментор", "Компенсация обучения"] },
+  { title: "Senior Product Designer (UI/UX)", company: "Т-Банк", trust: 91, from: 280000, to: 380000, grade: "senior", format: "remote", city: "Москва", must: ["Figma", "UI/UX", "Прототипирование", "Дизайн-системы"], nice: ["Framer"], sources: ["hh", "telegram"], water: 15, hoursAgo: 2.5, category: "design", what: ["Проектировать сценарии инвестиционного приложения", "Развивать дизайн-систему вместе с фронтендом", "Проводить юзабилити-тесты"], conditions: ["Удалёнка", "ДМС", "Бюджет на обучение"] },
+  { title: "Motion-дизайнер в продуктовую команду", company: "Яндекс", trust: 94, from: 200000, to: 280000, grade: "middle", format: "hybrid", city: "Москва", must: ["After Effects", "Motion Design", "Figma"], nice: ["Cinema 4D", "Premiere Pro"], sources: ["habr", "telegram"], water: 18, hoursAgo: 6, category: "design", what: ["Анимировать интерфейсы и промо продуктов", "Собирать моушн-гайдлайны", "Делать ролики для запусков"], conditions: ["Гибрид", "Техника на выбор", "Годовой бонус"] },
+  { title: "3D-художник (Blender)", company: "Playrix", trust: 80, from: 180000, to: 250000, grade: "middle", format: "remote", city: "Санкт-Петербург", must: ["Blender", "3D", "Substance Painter"], nice: ["Cinema 4D"], sources: ["telegram"], water: 21, hoursAgo: 9, category: "design", what: ["Моделировать и текстурировать игровые объекты", "Готовить ассеты под мобильные платформы", "Работать с арт-директором"], conditions: ["Удалёнка", "Гибкий график", "Курсы за счёт компании"] },
+  { title: "Лендинг на Tilda для онлайн-школы", company: "Частный заказчик", trust: 52, from: 40000, to: 60000, grade: "middle", format: "remote", city: "Москва", must: ["Tilda", "UI/UX", "Типографика"], nice: ["Figma"], sources: ["telegram"], water: 24, hoursAgo: 1.5, category: "design", kind: "project", what: ["Собрать продающий лендинг из 8 блоков", "Адаптировать под мобильные", "Подключить формы и аналитику"], conditions: ["Срок 2 недели", "Оплата 50/50", "Возможно продолжение"] },
+  { title: "Айдентика и логотип для кофейни", company: "Coffee Lab", trust: 60, from: 30000, to: null, grade: "middle", format: "remote", city: "Казань", must: ["Брендинг", "Illustrator", "Типографика"], nice: ["Photoshop"], sources: ["telegram"], water: 30, hoursAgo: 4, category: "design", kind: "project", what: ["Разработать логотип и фирменный стиль", "Подготовить носители: стаканы, меню, вывеска", "Сдать брендбук"], conditions: ["Срок 3 недели", "Предоплата 30%", "Портфолио обязательно"] },
+  { title: "Монтаж серии роликов для YouTube", company: "Studio Frame", trust: 48, from: null, to: null, grade: "junior", format: "remote", city: "Минск", must: ["Premiere Pro", "DaVinci Resolve"], nice: ["After Effects"], sources: ["telegram"], water: 35, hoursAgo: 12, category: "design", kind: "project", what: ["Смонтировать 6 роликов по 10–15 минут", "Цветокоррекция и звук", "Сделать обложки"], conditions: ["Оплата за ролик", "Срок 1 месяц", "Долгосрочное сотрудничество"] },
   { title: "Senior Data Scientist (Recsys)", company: "Wildberries", trust: 58, from: null, to: null, grade: "senior", format: "remote", city: "Москва", must: ["Python", "ML", "SQL", "Recsys"], nice: ["Spark"], sources: ["hh", "habr"], water: 35, hoursAgo: 36, what: ["Улучшать рекомендации на главной", "Ставить онлайн A/B-эксперименты", "Внедрять нейросетевые ранжировщики"], conditions: ["Удалёнка", "Бонусы", "Большие данные"] },
 ];
 
@@ -106,7 +114,7 @@ function build(seed: Seed, i: number): VacancyDetail {
   const id = 1000 + i;
   const cur = seed.currency ?? "RUB";
   const rate = RATES[cur];
-  const estimated = seed.from == null && seed.to == null;
+  const estimated = seed.from == null && seed.to == null && seed.kind !== "project";
   const m = MARKET[seed.grade];
   const tg = ["python_jobs", "devjobs", "it_vacancies_ru"][i % 3];
   const sources = seed.sources.map((s, k) => ({
@@ -134,7 +142,9 @@ function build(seed: Seed, i: number): VacancyDetail {
     id,
     title: seed.title,
     company: { id: 100 + (hashCode(seed.company) % 900), name: seed.company, trust_score: seed.trust, logo_url: null },
-    salary: estimated
+    salary: seed.from == null && seed.to == null && !estimated
+      ? { from: null, to: null, currency: "RUB", rub_from: null, rub_to: null, converted_from: null, converted_to: null, display_currency: "RUB", estimated: false, gross: null }
+      : estimated
       ? { from: m[0], to: m[2], currency: "RUB", rub_from: m[0], rub_to: m[2], converted_from: null, converted_to: null, display_currency: "RUB", estimated: true, gross: null }
       : {
           from: seed.from,
@@ -192,6 +202,8 @@ function build(seed: Seed, i: number): VacancyDetail {
       })),
     },
     salary_market: { p25: m[0], p50: m[1], p75: m[2], currency: "RUB", sample: 120 + ((i * 37) % 400) },
+    category: seed.category ?? "it",
+    kind: seed.kind ?? "job",
   };
 }
 

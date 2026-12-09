@@ -161,3 +161,24 @@ def test_stop_words_lookalikes_forms_and_synonyms():
     assert stop_word_hits(["1С"], "Senior Python Developer") == []
     assert token_canonical("пайтон") == "Python" and token_canonical("джава") == "Java"
     assert token_canonical("c++") == "C++" and token_canonical("c#") == "C#" and token_canonical("с++") == "C++"
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("UX/UI-дизайнер", "design"), ("Моушн-дизайнер", "design"), ("Junior Creative / Graphic Designer", "design"),
+    ("Technical / VFX Artist", "design"), ("Видеомонтажёр для Reels", "design"), ("Product Designer (Senior)", "design"),
+    ("Дизайнер интерьеров", None), ("Дизайнер одежды", None), ("Мастер маникюра и дизайна ногтей", None),
+    ("Frontend-разработчик (UI kit)", "it"), ("Программист ЧПУ", None), ("Технолог-разработчик", None),
+    ("Senior Python Developer", "it"), ("BI-аналитик (визуализация)", "it"),
+])
+def test_classify_sections(title, expected):
+    from app.pipeline.quality import classify
+
+    assert classify(_n(title)) == expected
+
+
+def test_freelance_project_detection():
+    from app.collectors.telegram import is_project
+
+    assert is_project("Нужен дизайнер на лендинг, бюджет 30к, срок сдачи 5 дней")
+    assert is_project("Ищу исполнителя: сделать логотип для кофейни")
+    assert not is_project("UI/UX дизайнер в штат, оформление по ТК, ДМС, работа с заказчиком")

@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
 import type { Currency, Format, Grade, VacancyFilters } from "@/lib/types";
 import { cn, currencySign, FORMAT_LABEL, GRADE_LABEL, sourceMeta } from "@/lib/utils";
+import { toolColor } from "@/lib/sections";
 import { Button, Chip, Input, Select, Skeleton, Switch } from "@/components/ui/primitives";
 
 const GRADES: Grade[] = ["intern", "junior", "middle", "senior", "lead"];
@@ -22,6 +23,14 @@ const SALARY_PRESETS: Record<Currency, number[]> = {
   EUR: [2000, 4000, 6000],
   KZT: [500000, 1000000, 1500000],
   KGS: [50000, 100000, 150000, 250000],
+};
+/** project budgets are one-off amounts: smaller steps */
+const BUDGET_PRESETS: Record<Currency, number[]> = {
+  RUB: [10000, 30000, 50000, 100000],
+  USD: [100, 300, 1000, 3000],
+  EUR: [100, 300, 1000, 3000],
+  KZT: [50000, 150000, 300000, 500000],
+  KGS: [10000, 30000, 50000, 100000],
 };
 const presetLabel = (v: number) => (v >= 1_000_000 ? `${v / 1_000_000}M` : `${v / 1000}k`);
 
@@ -58,7 +67,10 @@ export function activeFilterCount(f: VacancyFilters) {
 
 /** «Python · Senior · Удалёнка» — a readable auto name for a saved search. */
 export function subscriptionName(f: VacancyFilters): string {
+  const design = f.category === "design";
   const parts = [
+    design ? "Дизайн" : undefined,
+    design && f.kind ? (f.kind === "project" ? "Проекты" : "Вакансии") : undefined,
     f.q?.trim(),
     ...(f.tags ?? []).slice(0, 2),
     ...(f.grade ?? []).map((g) => GRADE_LABEL[g]),
@@ -72,7 +84,7 @@ export function subscriptionName(f: VacancyFilters): string {
     if (next.length > 60) break;
     name = next;
   }
-  return name || "Мой поиск";
+  return design && name === "Дизайн" ? "Дизайн · всё новое" : name || "Мой поиск";
 }
 
 function SaveAsSubscription({ filters }: { filters: VacancyFilters }) {
@@ -81,7 +93,9 @@ function SaveAsSubscription({ filters }: { filters: VacancyFilters }) {
   const qc = useQueryClient();
   const m = useMutation({
     mutationFn: () => {
-      const rest: VacancyFilters = { ...filters, q: filters.q?.trim() || undefined };
+      // the section is part of the saved search: IT is sent explicitly, kind only when narrowed
+      const rest: VacancyFilters = { ...filters, category: filters.category ?? "it", q: filters.q?.trim() || undefined };
+      if (rest.category !== "design" || !rest.kind) delete rest.kind;
       delete rest.sort;
       if (!rest.salary_min) delete rest.currency;
       return api.createSubscription({ name: subscriptionName(filters), filters: rest, mode: "instant", min_match: null });
@@ -90,13 +104,14 @@ function SaveAsSubscription({ filters }: { filters: VacancyFilters }) {
       track("subscription_created");
       qc.invalidateQueries({ queryKey: ["subscriptions"] });
       toast.success(`Подписка «${s.name}» сохранена`, {
-        description: "Новые вакансии по этому поиску придут в Telegram. Настроить — в профиле",
+        description: `${filters.kind === "project" ? "Новые проекты" : "Новые вакансии"} по этому поиску придут в Telegram. Настроить — в профиле`,
         action: { label: "В профиль", onClick: () => router.push("/profile#subscriptions") },
       });
     },
     onError: (e) => toast.error("Не удалось сохранить подписку", { description: (e as Error).message }),
   });
-  const active = !!filters.q?.trim() || activeFilterCount(filters) > 0;
+  // a whole design section (or just its projects) is a meaningful subscription on its own
+  const active = !!filters.q?.trim() || activeFilterCount(filters) > 0 || filters.category === "design";
   if (!isAuthed || !active) return null;
   return (
     <Button type="button" variant="secondary" size="sm" className="mt-3 w-full" loading={m.isPending} onClick={() => m.mutate()}>
@@ -107,7 +122,9 @@ function SaveAsSubscription({ filters }: { filters: VacancyFilters }) {
 }
 
 export function FilterPanel({ filters, onChange }: { filters: VacancyFilters; onChange: (f: VacancyFilters) => void }) {
-  const meta = useQuery({ queryKey: ["meta"], queryFn: api.meta, staleTime: 5 * 60_000 });
+  const category = filters.category ?? "it";
+  const project = category === "design" && filters.kind === "project";
+  const meta = useQuery({ queryKey: ["meta", category], queryFn: () => api.meta(category), staleTime: 5 * 60_000 });
   const [showAllTags, setShowAllTags] = useState(false);
   const set = (patch: Partial<VacancyFilters>) => onChange({ ...filters, ...patch });
   const count = activeFilterCount(filters);
@@ -120,7 +137,7 @@ export function FilterPanel({ filters, onChange }: { filters: VacancyFilters; on
         <span className="text-[13px] font-semibold">Фильтры{count > 0 && <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[11px] text-primary">{count}</span>}</span>
         {count > 0 && (
           <button
-            onClick={() => onChange({ q: filters.q, sort: filters.sort, currency: filters.currency })}
+            onClick={() => onChange({ q: filters.q, sort: filters.sort, currency: filters.currency, category: filters.category, kind: filters.kind })}
             className="inline-flex cursor-pointer items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground"
           >
             <RotateCcw className="h-3 w-3" /> Сбросить
@@ -129,7 +146,7 @@ export function FilterPanel({ filters, onChange }: { filters: VacancyFilters; on
       </div>
       <SaveAsSubscription filters={filters} />
 
-      <Section title="Зарплата от">
+      <Section title={project ? "Бюджет от" : "Зарплата от"}>
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Wallet className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -137,8 +154,8 @@ export function FilterPanel({ filters, onChange }: { filters: VacancyFilters; on
               type="number"
               inputMode="numeric"
               min={0}
-              step={10000}
-              placeholder="Любая"
+              step={project ? 1000 : 10000}
+              placeholder="Любой"
               value={filters.salary_min ?? ""}
               onChange={(e) => set({ salary_min: e.target.value ? Number(e.target.value) : undefined })}
               className="pl-8 tabular-nums"
@@ -153,7 +170,7 @@ export function FilterPanel({ filters, onChange }: { filters: VacancyFilters; on
           </Select>
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {(SALARY_PRESETS[filters.currency ?? "RUB"] ?? SALARY_PRESETS.RUB).map((v) => (
+          {((project ? BUDGET_PRESETS : SALARY_PRESETS)[filters.currency ?? "RUB"] ?? SALARY_PRESETS.RUB).map((v) => (
             <Chip key={v} active={filters.salary_min === v} onClick={() => set({ salary_min: filters.salary_min === v ? undefined : v })}>
               {presetLabel(v)}
             </Chip>
@@ -161,15 +178,18 @@ export function FilterPanel({ filters, onChange }: { filters: VacancyFilters; on
         </div>
       </Section>
 
-      <Section title="Грейд">
-        <div className="flex flex-wrap gap-1.5">
-          {GRADES.map((g) => (
-            <Chip key={g} active={filters.grade?.includes(g)} onClick={() => set({ grade: toggle(filters.grade, g) })}>
-              {GRADE_LABEL[g]}
-            </Chip>
-          ))}
-        </div>
-      </Section>
+      {/* freelance projects have no grade */}
+      {!project && (
+        <Section title="Грейд">
+          <div className="flex flex-wrap gap-1.5">
+            {GRADES.map((g) => (
+              <Chip key={g} active={filters.grade?.includes(g)} onClick={() => set({ grade: toggle(filters.grade, g) })}>
+                {GRADE_LABEL[g]}
+              </Chip>
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Section title="Формат">
         <div className="flex flex-wrap gap-1.5">
@@ -181,7 +201,7 @@ export function FilterPanel({ filters, onChange }: { filters: VacancyFilters; on
         </div>
       </Section>
 
-      <Section title="Технологии">
+      <Section key={category} title={category === "design" ? "Инструменты и навыки" : "Технологии"}>
         {meta.isLoading ? (
           <div className="flex flex-wrap gap-1.5">
             {["w-14", "w-20", "w-12", "w-16", "w-24", "w-14", "w-16"].map((w, i) => (
@@ -193,12 +213,16 @@ export function FilterPanel({ filters, onChange }: { filters: VacancyFilters; on
             <div className="flex flex-wrap gap-1.5">
               {visibleTags.map((t) => (
                 <Chip key={t.tag} active={filters.tags?.includes(t.tag)} onClick={() => set({ tags: toggle(filters.tags, t.tag) })}>
+                  {category === "design" && !filters.tags?.includes(t.tag) && toolColor(t.tag) && (
+                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: toolColor(t.tag)! }} />
+                  )}
                   {filters.tags?.includes(t.tag) && <Check className="h-3 w-3" />}
                   {t.tag}
                   <span className="text-[10.5px] tabular-nums text-muted-foreground">{t.count}</span>
                 </Chip>
               ))}
             </div>
+            {!tags.length && <p className="text-[12.5px] text-muted-foreground">Навыки появятся, когда в разделе наберутся предложения</p>}
             {tags.length > 14 && (
               <button onClick={() => setShowAllTags(!showAllTags)} className="mt-2 cursor-pointer text-[12px] text-muted-foreground hover:text-foreground">
                 {showAllTags ? "Свернуть" : `Ещё ${tags.length - 14}`}
@@ -210,7 +234,7 @@ export function FilterPanel({ filters, onChange }: { filters: VacancyFilters; on
 
       <Section title="Источник">
         <div className="space-y-1">
-          {(meta.data?.sources ?? [{ key: "habr", title: "Habr Карьера", count: 0 }, { key: "telegram", title: "Telegram", count: 0 }, { key: "devkg", title: "DevKG", count: 0 }, { key: "geekjob", title: "GeekJob", count: 0 }]).map((s) => {
+          {(meta.data?.sources ?? [{ key: "habr", title: "Habr Карьера", count: 0 }, { key: "telegram", title: "Telegram", count: 0 }, { key: "devkg", title: "DevKG", count: 0 }, { key: "geekjob", title: "GeekJob", count: 0 }, { key: "trudvsem", title: "Работа России", count: 0 }]).map((s) => {
             const active = filters.source?.includes(s.key);
             const m = sourceMeta(s.key);
             return (
@@ -256,7 +280,7 @@ export function FilterPanel({ filters, onChange }: { filters: VacancyFilters; on
         <label className="flex cursor-pointer items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-[13px]">
             <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
-            Только с зарплатой
+            {project ? "Только с бюджетом" : "Только с зарплатой"}
           </span>
           <Switch checked={!!filters.only_with_salary} onCheckedChange={(v) => set({ only_with_salary: v })} />
         </label>

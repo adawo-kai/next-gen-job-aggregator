@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from app.api import account, analytics, auth, profile, subscriptions, tracker, vacancies
+from app.api import account, analytics, auth, profile, subscriptions, tracker, twofactor, vacancies
 from app.config import get_settings
 from app.db import ping_db
 from app.deps import get_redis
@@ -46,6 +46,18 @@ app.middleware("http")(rate_limit_middleware)
 
 
 @app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    h = response.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("Referrer-Policy", "no-referrer")
+    if request.url.path.startswith("/api/v1/auth"):
+        h["Cache-Control"] = "no-store"  # tokens, 2FA secrets and backup codes must never be cached
+    return response
+
+
+@app.middleware("http")
 async def access_log(request: Request, call_next):
     t0 = time.perf_counter()
     try:
@@ -63,7 +75,7 @@ async def access_log(request: Request, call_next):
 
 
 api = APIRouter(prefix="/api/v1")
-for r in (auth.router, account.router, vacancies.router, profile.router, tracker.router, subscriptions.router, analytics.router):
+for r in (auth.router, account.router, twofactor.router, vacancies.router, profile.router, tracker.router, subscriptions.router, analytics.router):
     api.include_router(r)
 
 

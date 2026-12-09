@@ -16,7 +16,7 @@ from app.observability import VACANCIES_MERGED, VACANCIES_NEW, log
 from app.pipeline.currency import get_rates, to_rub
 from app.pipeline.dedup import find_duplicate
 from app.pipeline.normalize import normalize, repost_key
-from app.pipeline.quality import is_it
+from app.pipeline.quality import classify
 
 
 @dataclass
@@ -73,7 +73,8 @@ async def _ingest_one(session: AsyncSession, raw: RawDTO, rates: dict, stats: In
         return
 
     n = normalize(raw)
-    if not is_it(n):
+    category = classify(n)
+    if category is None:
         stats.skipped_non_it += 1
         return
     company_id = await upsert_company(session, n.company, n.norm_company, raw.company_logo)
@@ -101,6 +102,8 @@ async def _ingest_one(session: AsyncSession, raw: RawDTO, rates: dict, stats: In
             must_have=[],
             nice_to_have=[],
             sources=[raw.source],
+            category=category,
+            kind=raw.kind,
             red_flags=[],
             published_at=n.published_at,
         )

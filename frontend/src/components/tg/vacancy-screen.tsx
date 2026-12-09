@@ -32,7 +32,7 @@ import { useGoBack, usePushScreen } from "./nav";
 import { sanitizeHtml, textToHtml } from "./sanitize";
 import { confirmDialog, haptic, isRealTelegram, openLink, openTelegramLink, useBackButton } from "./telegram";
 import { Avatar, Bar, Button, Collapse, EmptyState, MatchRing, Pill, Section, Separator, Sheet, Skeleton } from "./ui";
-import { metaLine, SalaryLine, uniqueSources } from "./vacancy-card";
+import { metaLine, ProjectPill, SalaryLine, uniqueSources } from "./vacancy-card";
 
 const FACTOR_LABEL: Record<string, string> = {
   skills: "Навыки",
@@ -78,7 +78,12 @@ function Header({ v, onMenu }: { v: Card; onMenu?: () => void }) {
         )}
       </div>
       <h1 className="mt-3 text-balance text-[21px] font-bold leading-[1.22] tracking-[-0.02em]">{v.title}</h1>
-      <SalaryLine salary={v.salary} className="mt-2 [&>span:first-child]:text-[18px]" />
+      {v.kind === "project" && (
+        <div className="mt-2">
+          <ProjectPill label="Проект · фриланс" />
+        </div>
+      )}
+      <SalaryLine salary={v.salary} project={v.kind === "project"} className={v.kind === "project" ? "mt-2 [&>span:last-child]:text-[18px]" : "mt-2 [&>span:first-child]:text-[18px]"} />
       {meta && <div className="mt-1 text-[15px] text-muted-foreground">{meta}</div>}
       {(sources.length > 1 || v.is_ghost || v.red_flags.length > 0) && (
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -324,7 +329,8 @@ function RisksSection({ v }: { v: VacancyDetail }) {
 
 function MarketSection({ v }: { v: VacancyDetail }) {
   const mk = v.salary_market;
-  if (!mk) return null;
+  // a one-off project budget is not comparable with monthly salaries
+  if (!mk || v.kind === "project") return null;
   const lo = v.salary.rub_from ?? v.salary.rub_to;
   const hi = v.salary.rub_to ?? v.salary.rub_from;
   const min = Math.min(mk.p25 * 0.7, lo ?? Infinity);

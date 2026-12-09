@@ -6,7 +6,8 @@ import { motion } from "motion/react";
 import { Activity, BarChart3, Building2, Ghost, Layers, LineChart, Monitor, Network, Sparkles, Target, Wallet } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { Grade } from "@/lib/types";
+import type { Category, Grade } from "@/lib/types";
+import { SectionSwitcher } from "@/components/search/section-switcher";
 import { GRADE_LABEL } from "@/lib/utils";
 import { Button, Card, CardHeader, EmptyState, Select, Skeleton } from "@/components/ui/primitives";
 import { KpiSkeleton, KpiTile } from "@/components/analytics/kpi";
@@ -27,15 +28,17 @@ function BlockSkeleton({ h = "h-56" }: { h?: string }) {
 export default function AnalyticsPage() {
   const [grade, setGrade] = useState("");
   const [tag, setTag] = useState("");
+  const [category, setCategory] = useState<Category>("it");
   const { isAuthed } = useAuth();
 
   const market = useQuery({
-    queryKey: ["market", tag, grade],
-    queryFn: () => api.market({ tag: tag || undefined, grade: grade || undefined }),
+    queryKey: ["market", category, tag, grade],
+    queryFn: () => api.market({ category, tag: tag || undefined, grade: grade || undefined }),
     placeholderData: keepPreviousData,
   });
   // keep skill list stable regardless of selected tag
-  const allSkills = useQuery({ queryKey: ["market", "", ""], queryFn: () => api.market(), staleTime: 300_000 });
+  const allSkills = useQuery({ queryKey: ["market", category, "", ""], queryFn: () => api.market({ category }), staleTime: 300_000 });
+  const design = category === "design";
   const gap = useQuery({ queryKey: ["skill-gap"], queryFn: api.skillGap, enabled: isAuthed, retry: false });
 
   const d = market.data;
@@ -51,12 +54,24 @@ export default function AnalyticsPage() {
           <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground ring-1 ring-inset ring-border">
             <Activity className="h-3 w-3 text-emerald-400" /> Обновляется каждый час
           </div>
-          <h1 className="text-gradient text-[28px] font-semibold tracking-tight sm:text-[34px]">Рынок IT-вакансий</h1>
+          <h1 className="text-gradient text-[28px] font-semibold tracking-tight sm:text-[34px]">{design ? "Рынок дизайна и креатива" : "Рынок IT-вакансий"}</h1>
           <p className="mt-1 max-w-xl text-[14px] text-muted-foreground">
-            Сводка по всем площадкам после дедупликации: спрос на навыки, вилки по грейдам, динамика и здоровье источников.
+            {design
+              ? "Вакансии и фриланс-проекты для дизайнеров после дедупликации: востребованные инструменты, вилки, динамика и источники."
+              : "Сводка по всем площадкам после дедупликации: спрос на навыки, вилки по грейдам, динамика и здоровье источников."}
           </p>
         </motion.div>
         <div className="flex flex-wrap items-center gap-2">
+          <SectionSwitcher
+            size="sm"
+            idPrefix="analytics-section"
+            value={category}
+            onChange={(c) => {
+              setCategory(c);
+              // skills differ per section
+              setTag("");
+            }}
+          />
           <Select value={grade} onChange={(e) => setGrade(e.target.value)} aria-label="Грейд" className="min-w-[132px]">
             <option value="">Все грейды</option>
             {GRADES.map((g) => (
@@ -65,8 +80,8 @@ export default function AnalyticsPage() {
               </option>
             ))}
           </Select>
-          <Select value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Навык" className="min-w-[150px]">
-            <option value="">Все навыки</option>
+          <Select value={tag} onChange={(e) => setTag(e.target.value)} aria-label={design ? "Инструмент или навык" : "Навык"} className="min-w-[150px]">
+            <option value="">{design ? "Все инструменты" : "Все навыки"}</option>
             {skillOptions.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -95,7 +110,7 @@ export default function AnalyticsPage() {
               Array.from({ length: 5 }).map((_, i) => <KpiSkeleton key={i} />)
             ) : (
               <>
-                <KpiTile index={0} label="Вакансий" value={d.totals.vacancies} icon={Layers} tone="violet" hint={<TrendDelta data={d.trend} />} />
+                <KpiTile index={0} label={design ? "Вакансий и проектов" : "Вакансий"} value={d.totals.vacancies} icon={Layers} tone="violet" hint={<TrendDelta data={d.trend} />} />
                 <KpiTile index={1} label="Компаний" value={d.totals.companies} icon={Building2} tone="cyan" hint="с оценкой доверия" />
                 <KpiTile index={2} label="Источников" value={d.totals.sources} icon={Network} tone="emerald" hint="hh · Habr · Telegram" />
                 <KpiTile index={3} label="Склеено дублей" value={d.totals.merged_duplicates} icon={Sparkles} tone="amber" hint={`${dupShare}% публикаций — дубли`} />
@@ -107,7 +122,7 @@ export default function AnalyticsPage() {
           <div className={market.isFetching && d ? "opacity-70 transition-opacity" : "transition-opacity"}>
             <div className="grid gap-4 [&>*]:min-w-0 lg:grid-cols-5">
               <Card className="lg:col-span-3">
-                <CardHeader icon={<BarChart3 className="h-4 w-4" />} title="Топ навыков" description="Число вакансий и медианная зарплата" />
+                <CardHeader icon={<BarChart3 className="h-4 w-4" />} title={design ? "Топ инструментов и навыков" : "Топ навыков"} description={design ? "Число предложений и медианная оплата" : "Число вакансий и медианная зарплата"} />
                 {d ? <div className="px-3 pb-4 pt-3 sm:px-5">{d.top_skills.length ? <Safe label="топ навыков"><TopSkillsChart data={d.top_skills} /></Safe> : <p className="px-2 text-sm text-muted-foreground">Нет данных</p>}</div> : <BlockSkeleton h="h-80" />}
               </Card>
               <Card className="lg:col-span-2">

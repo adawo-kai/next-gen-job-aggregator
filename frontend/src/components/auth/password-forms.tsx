@@ -125,7 +125,7 @@ export function ForgotPasswordForm() {
 export function ResetPasswordForm() {
   const params = useSearchParams();
   const router = useRouter();
-  const { adoptTokens } = useAuth();
+  const { settle } = useAuth();
   const token = params.get("token") ?? "";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -143,8 +143,13 @@ export function ResetPasswordForm() {
     if (password !== confirm) return setError("Пароли не совпадают");
     setLoading(true);
     try {
-      const t = await api.resetPassword(token, password);
-      await adoptTokens(t);
+      const outcome = await settle(await api.resetPassword(token, password));
+      if (outcome.kind !== "ok") {
+        // 2FA is still required: the new password alone does not sign in
+        toast.success("Пароль обновлён", { description: "Войдите с новым паролем и кодом из приложения" });
+        router.push("/login");
+        return;
+      }
       setDone(true);
       toast.success("Пароль обновлён", { description: "Вы вошли в аккаунт" });
       setTimeout(() => router.push("/"), 1600);

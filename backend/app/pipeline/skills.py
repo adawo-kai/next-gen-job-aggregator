@@ -70,6 +70,31 @@ TAXONOMY: dict[str, list[str]] = {
     "QA": ["qa", "тестирование", "testing"],
     "Selenium": ["selenium", "playwright", "cypress"],
     "Figma": ["figma", "фигма"],
+    # design & creative tools
+    "UI/UX": ["ui/ux", "ux/ui", "ui-ux", "ux-дизайн", "ui-дизайн", "ux-исследован"],
+    "Photoshop": ["photoshop", "adobe photoshop", "фотошоп"],
+    "Illustrator": ["adobe illustrator", "иллюстратор adobe"],
+    "After Effects": ["after effects", "aftereffects"],
+    "Premiere Pro": ["premiere pro", "premiere", "adobe premiere"],
+    "DaVinci Resolve": ["davinci resolve", "davinci", "давинчи"],
+    "Blender": ["blender", "блендер"],
+    "Cinema 4D": ["cinema 4d", "c4d", "cinema4d"],
+    "3ds Max": ["3ds max", "3dsmax"],
+    "Maya": ["autodesk maya"],
+    "ZBrush": ["zbrush"],
+    "Spline": ["spline"],
+    "Tilda": ["tilda", "тильда"],
+    "Webflow": ["webflow"],
+    "Framer": ["framer"],
+    "Adobe XD": ["adobe xd"],
+    "InDesign": ["indesign"],
+    "Midjourney": ["midjourney", "миджорни"],
+    "Motion Design": ["motion design", "моушн-дизайн", "моушн дизайн", "моушн"],
+    "Брендинг": ["брендинг", "branding", "фирменный стиль", "айдентика", "identity"],
+    "Иллюстрация": ["иллюстрация", "illustration", "иллюстрации"],
+    "Типографика": ["типографика", "typography"],
+    "Прототипирование": ["прототипирование", "prototyping", "прототипы", "вайрфреймы", "wireframes"],
+    "Дизайн-системы": ["дизайн-система", "дизайн-системы", "design system", "design systems"],
     "1C": ["1с", "1c", "1с:предприятие", "1c:enterprise"],
     "HTML/CSS": ["html", "css", "scss", "sass", "tailwind"],
     "Redux": ["redux", "mobx", "zustand"],
@@ -129,3 +154,11 @@ def extract(text: str) -> list[str]:
                 continue
         found.setdefault(canon, m.start())
     return [k for k, _ in sorted(found.items(), key=lambda kv: kv[1])]
+
+
+# tools of designers/creators: they make a posting "design", never count as evidence of an IT role
+DESIGN_SKILLS = {
+    "Figma", "UI/UX", "Photoshop", "Illustrator", "After Effects", "Premiere Pro", "DaVinci Resolve", "Blender",
+    "Cinema 4D", "3ds Max", "Maya", "ZBrush", "Spline", "Tilda", "Webflow", "Framer", "Adobe XD", "InDesign",
+    "Midjourney", "Motion Design", "Брендинг", "Иллюстрация", "Типографика", "Прототипирование", "Дизайн-системы",
+}

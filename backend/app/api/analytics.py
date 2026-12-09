@@ -29,9 +29,10 @@ def _mid(f, t):
 
 
 @router.get("/market")
-async def market(tag: str | None = None, grade: str | None = None, session: AsyncSession = Depends(get_session)):
+async def market(tag: str | None = None, grade: str | None = None, category: str = "it",
+                 session: AsyncSession = Depends(get_session)):
     redis = get_redis()
-    key = f"analytics:market:{tag}:{grade}"
+    key = f"analytics:market:{category}:{tag}:{grade}"
     try:
         if hit := await redis.get(key):
             return json.loads(hit)
@@ -39,7 +40,7 @@ async def market(tag: str | None = None, grade: str | None = None, session: Asyn
         pass
     q = select(Vacancy.tags, Vacancy.grade, Vacancy.salary_rub_from, Vacancy.salary_rub_to, Vacancy.salary_estimated,
                Vacancy.work_format, Vacancy.published_at)
-    conds = []
+    conds = [] if category == "all" else [Vacancy.category == category]
     if tag:
         conds.append(Vacancy.tags.contains([tag]))
     if grade:

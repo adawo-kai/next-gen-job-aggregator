@@ -31,6 +31,8 @@ class SearchParams:
     country: str | None = None
     source: list[str] = field(default_factory=list)
     hide_ghost: bool = False
+    category: str | None = "it"  # it | design | None (all)
+    kind: str | None = None  # job | project
     only_with_salary: bool = False
     sort: str = "date"
     cursor: str | None = None
@@ -95,6 +97,10 @@ def build_query(p: SearchParams, rates: dict[str, float], user: User | None) -> 
                     Vacancy.salary_estimated.is_(False))
     if p.only_with_salary:
         q = q.where(Vacancy.salary_rub_from.is_not(None), Vacancy.salary_estimated.is_(False))
+    if p.category:
+        q = q.where(Vacancy.category == p.category)
+    if p.kind:
+        q = q.where(Vacancy.kind == p.kind)
     if p.grade:
         q = q.where(Vacancy.grade.in_(p.grade))
     if p.tags:

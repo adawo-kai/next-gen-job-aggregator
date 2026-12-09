@@ -14,6 +14,22 @@ const nextConfig: NextConfig = {
   images: { remotePatterns: [{ protocol: "https", hostname: "**" }] },
   // keep static generation light: low-RAM machines / CI runners OOM with parallel workers
   experimental: { cpus: 1, workerThreads: false },
+  // security headers from the app itself: the hosting proxy (Caddy, Coolify/Traefik) may not add them
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          // no clickjacking; the Mini App (/tg) must still open inside Telegram Web
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org; base-uri 'self'; object-src 'none'; form-action 'self'" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${INTERNAL_API_URL}/api/v1/:path*` }];
   },

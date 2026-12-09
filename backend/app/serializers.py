@@ -4,7 +4,7 @@ from app.models import User, Vacancy
 from app.pipeline.currency import from_rub, to_rub
 from app.pipeline.match import ProfileView, VacancyView, compute
 
-SOURCE_TITLES = {"hh": "hh.ru", "habr": "Habr Карьера", "telegram": "Telegram", "devkg": "DevKG", "geekjob": "GeekJob", "demo": "Demo"}
+SOURCE_TITLES = {"hh": "hh.ru", "habr": "Habr Карьера", "telegram": "Telegram", "devkg": "DevKG", "geekjob": "GeekJob", "trudvsem": "Работа России", "demo": "Demo"}
 
 
 def profile_view(u: User, rates: dict[str, float]) -> ProfileView:
@@ -59,6 +59,7 @@ def card(v: Vacancy, rates: dict[str, float], display_currency: str = "RUB", mat
             "converted_to": from_rub(v.salary_rub_to, disp, rates),
             "display_currency": disp, "estimated": bool(v.salary_estimated), "gross": v.salary_gross,
         },
+        "category": v.category or "it", "kind": v.kind or "job",
         "grade": v.grade, "format": v.work_format, "city": v.city, "country": v.country,
         "tags": (v.tags or [])[:12],
         "sources": _platforms(v),

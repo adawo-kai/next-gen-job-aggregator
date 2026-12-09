@@ -27,10 +27,10 @@ class Settings(BaseSettings):
 
     # collectors
     enabled_sources: Annotated[list[str], NoDecode] = Field(
-        default_factory=lambda: ["demo", "habr", "telegram", "hh", "devkg", "geekjob"]
+        default_factory=lambda: ["demo", "habr", "telegram", "hh", "devkg", "geekjob", "trudvsem"]
     )
     collect_interval_minutes: int = 20
-    collect_limit: int = 100
+    collect_limit: int = 200
     telegram_channels: Annotated[list[str], NoDecode] = Field(default_factory=list)
     tg_api_id: int | None = None
     tg_api_hash: str | None = None
@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     smtp_url: str | None = None
     mail_from: str = "JobRadar <noreply@localhost>"
     public_url: str = "http://localhost:3000"  # used in e-mail links
+    # new accounts must confirm their e-mail before they can sign in
+    email_verification_required: bool = True
+    # name shown in authenticator apps for 2FA
+    totp_issuer: str = "JobRadar"
 
     # error monitoring
     sentry_dsn: str | None = None

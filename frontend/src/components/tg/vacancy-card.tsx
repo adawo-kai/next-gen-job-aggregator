@@ -1,12 +1,35 @@
 "use client";
 
-import { AlertTriangle, Ghost, Layers, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Ghost, Layers, ShieldCheck, Sparkles } from "lucide-react";
 import { memo } from "react";
 import type { Salary, VacancyCard as Card } from "@/lib/types";
 import { cn, FORMAT_LABEL, formatSalary, GRADE_LABEL, isConverted, plural, timeAgo, trustTone } from "@/lib/utils";
 import { Avatar, MatchRing, Pill, Skeleton } from "./ui";
 
-export function SalaryLine({ salary, className }: { salary: Salary; className?: string }) {
+/** «Проект» marker of freelance orders (warm gradient, readable on any Telegram theme). */
+export function ProjectPill({ label = "Проект" }: { label?: string }) {
+  return (
+    <Pill className="bg-gradient-to-r from-[#ff6ad5]/18 via-[#a78bfa]/18 to-[#fb923c]/18 text-fuchsia-700 dark:text-pink-200">
+      <Sparkles className="h-3 w-3" />
+      {label}
+    </Pill>
+  );
+}
+
+/** For projects the salary fields are the budget. */
+export function BudgetLine({ salary, className }: { salary: Salary; className?: string }) {
+  const text = salary.estimated ? null : formatSalary(salary, true);
+  if (!text) return <div className={cn("text-[15px] text-muted-foreground", className)}>Бюджет обсуждается</div>;
+  return (
+    <div className={cn("flex flex-wrap items-baseline gap-x-1.5", className)}>
+      <span className="text-[14px] text-muted-foreground">Бюджет:</span>
+      <span className="text-[16px] font-semibold tabular-nums tracking-tight">{isConverted(salary) ? `≈ ${text}` : text}</span>
+    </div>
+  );
+}
+
+export function SalaryLine({ salary, className, project = false }: { salary: Salary; className?: string; project?: boolean }) {
+  if (project) return <BudgetLine salary={salary} className={className} />;
   const text = formatSalary(salary, true);
   if (!text) return <div className={cn("text-[15px] text-muted-foreground", className)}>Зарплата не указана</div>;
   return (
@@ -24,13 +47,16 @@ export function uniqueSources(v: Pick<Card, "sources">) {
   return Array.from(new Set(v.sources.map((s) => s.source)));
 }
 
-export function metaLine(v: Pick<Card, "grade" | "format" | "city">) {
-  return [v.grade ? GRADE_LABEL[v.grade] : null, v.format ? FORMAT_LABEL[v.format] : null, v.city].filter(Boolean).join(" · ");
+export function metaLine(v: Pick<Card, "grade" | "format" | "city" | "kind">) {
+  // projects: no grade emphasis, «Фриланс» instead
+  const lead = v.kind === "project" ? "Фриланс" : v.grade ? GRADE_LABEL[v.grade] : null;
+  return [lead, v.format ? FORMAT_LABEL[v.format] : null, v.city].filter(Boolean).join(" · ");
 }
 
 export const VacancyCard = memo(function VacancyCard({ v, onOpen }: { v: Card; onOpen: (v: Card) => void }) {
   const sources = uniqueSources(v);
   const meta = metaLine(v);
+  const project = v.kind === "project";
   return (
     <button
       type="button"
@@ -40,6 +66,11 @@ export const VacancyCard = memo(function VacancyCard({ v, onOpen }: { v: Card; o
       <div className="flex gap-3">
         <Avatar src={v.company.logo_url} name={v.company.name} size={42} rounded="xl" />
         <div className="min-w-0 flex-1">
+          {project && (
+            <div className="mb-1">
+              <ProjectPill />
+            </div>
+          )}
           <div className="line-clamp-2 text-[16px] font-semibold leading-[1.25] tracking-[-0.01em]">{v.title}</div>
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[14px] text-muted-foreground">
             <span className="truncate">{v.company.name}</span>
@@ -54,7 +85,7 @@ export const VacancyCard = memo(function VacancyCard({ v, onOpen }: { v: Card; o
         {v.match_score != null && <MatchRing score={v.match_score} size={42} stroke={3.5} />}
       </div>
 
-      <SalaryLine salary={v.salary} className="mt-2.5" />
+      <SalaryLine salary={v.salary} project={project} className="mt-2.5" />
       {meta && <div className="mt-0.5 text-[14px] text-muted-foreground">{meta}</div>}
 
       {v.tags.length > 0 && (

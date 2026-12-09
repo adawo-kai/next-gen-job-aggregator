@@ -32,6 +32,7 @@ class RawVacancy:
     work_format: str | None = None  # remote | hybrid | office
     grade_hint: str | None = None  # source-provided grade if any
     skills_hint: list[str] = field(default_factory=list)  # source-provided tags
+    kind: str = "job"  # job (vacancy) | project (freelance order)
     company_logo: str | None = None
     payload: dict[str, Any] = field(default_factory=dict)  # untouched raw response -> JSONB
 
@@ -71,6 +72,6 @@ def register(key: str):
 
 def registry() -> dict[str, type[BaseCollector]]:
     # import side effects register built-in collectors
-    from app.collectors import demo, devkg, geekjob, habr, hh, telegram  # noqa: F401
+    from app.collectors import demo, devkg, geekjob, habr, hh, telegram, trudvsem  # noqa: F401
 
     return dict(_REGISTRY)
