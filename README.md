@@ -4,26 +4,36 @@
 
 Умный агрегатор IT-вакансий. Он собирает вакансии из hh.ru, Habr Карьеры и Telegram-каналов, **склеивает одну и ту же вакансию с разных площадок в одну карточку**, извлекает стек, грейд, саммари и красные флаги, оценивает «воду», считает **объяснимый Match Score** с профилем кандидата и помечает **«вечные» вакансии**. Есть канбан-трекер откликов и Telegram-бот с уведомлениями.
 
-## Онлайн-демо
+## Онлайн-версия
 
-**https://jobradar-kg.vercel.app** — открывается всегда, ничего устанавливать не нужно.
-Документация API (Swagger): **https://jobradar-kg.vercel.app/api-docs**
+**Сайт: https://jobradar-kg.vercel.app** — открывается всегда, ничего устанавливать не нужно.
+**API и Swagger (можно вызывать эндпоинты): https://jobradar-kg-api.vercel.app/docs**
 
-Демо-версия развёрнута на Vercel и работает на встроенных демонстрационных данных (`NEXT_PUBLIC_MOCK=1`): поиск и фильтры, карточки вакансий с разбором, трекер откликов, аналитика, профиль и регистрация доступны прямо в браузере. Данные демо-аккаунта хранятся только в вашем браузере. Подтверждение почты и 2FA требуют настоящего бэкенда, поэтому их можно проверить при локальном запуске (ниже).
+Онлайн работает полная версия с настоящим бэкендом и базой данных:
 
-Каждый пуш в `main` автоматически обновляет демо (Vercel, корневая папка `frontend`).
+| Часть | Где работает |
+|---|---|
+| Фронтенд (Next.js) | Vercel, проект `jobradar`, папка `frontend` |
+| Бэкенд (FastAPI) | Vercel Python Functions, проект `jobradar-api`, папка `backend`, регион Франкфурт |
+| База данных | Neon PostgreSQL 16 (Франкфурт) |
+| Сбор вакансий | GitHub Actions по расписанию каждые 3 часа: [`.github/workflows/collect.yml`](.github/workflows/collect.yml) → [`backend/scripts/collect_once.py`](backend/scripts/collect_once.py) |
+| Письма (активация, сброс пароля) | Gmail SMTP |
+
+Регистрация с подтверждением почты, вход, 2FA, профиль, трекер и подписки работают по-настоящему: можно зарегистрироваться своей почтой, получить письмо и включить 2FA в профиле.
+
+Каждый пуш в `main` автоматически обновляет и сайт, и API.
 
 ## Требования финального проекта: где это в коде
 
 Все ссылки ведут на ветку `main`.
 
-**Документация API (Swagger) онлайн: https://jobradar-kg.vercel.app/api-docs** — все эндпоинты, параметры и схемы, открывается у всех. Там их можно только посмотреть; вызвать эндпоинты можно при локальном запуске проекта на http://localhost:8000/docs.
+**Документация API (Swagger) онлайн: https://jobradar-kg-api.vercel.app/docs** — все эндпоинты, параметры и схемы; их можно вызывать прямо со страницы (кнопка «Authorize» принимает access-токен после входа).
 
 | № | Требование | Что сделано | Где смотреть |
 |---|---|---|---|
 | 1 | **JWT-аутентификация + активация через Gmail** | Регистрация и вход по JWT (access + refresh токены с ротацией). После регистрации на почту приходит письмо со ссылкой (Gmail SMTP); пока почта не подтверждена, войти нельзя | [`backend/app/security.py`](backend/app/security.py) — выпуск и проверка JWT; [`backend/app/api/auth.py`](backend/app/api/auth.py#L103) — `POST /auth/register`, `/auth/login`, `/auth/refresh`; [`backend/app/verification.py`](backend/app/verification.py) — токен активации и письмо; [`backend/app/mailer.py`](backend/app/mailer.py) — отправка через Gmail SMTP; [`backend/app/api/account.py`](backend/app/api/account.py#L70) — `POST /auth/email/verify`, `/auth/email/resend`; фронтенд: [`auth-form.tsx`](frontend/src/components/auth/auth-form.tsx), [`verify-email.tsx`](frontend/src/components/auth/verify-email.tsx) |
 | 2 | **CRUD API для данных пользователя** | Полный CRUD по трекеру откликов и подпискам, чтение и обновление профиля, выгрузка и удаление аккаунта | [`backend/app/api/tracker.py`](backend/app/api/tracker.py#L74) — `GET / POST / PATCH / DELETE /tracker`; [`backend/app/api/subscriptions.py`](backend/app/api/subscriptions.py#L54) — `GET / POST / PATCH / DELETE /subscriptions`; [`backend/app/api/profile.py`](backend/app/api/profile.py#L34) — `GET / PUT /profile`, загрузка резюме; [`backend/app/api/account.py`](backend/app/api/account.py#L164) — `GET /auth/me/export`, `DELETE /auth/me` |
-| 3 | **Docker + деплой на облачную инфраструктуру (IaaS)** | Все сервисы (API, воркеры, бот, PostgreSQL, Redis, фронтенд, мониторинг) запускаются в Docker одной командой. Есть продакшен-конфигурация для виртуальной машины (HTTPS через Caddy, бэкапы) и пошаговая инструкция деплоя на облачный сервер. Онлайн-демо фронтенда — на Vercel | [`backend/Dockerfile`](backend/Dockerfile), [`frontend/Dockerfile`](frontend/Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`docker-compose.prod.yml`](docker-compose.prod.yml), [`ops/Caddyfile`](ops/Caddyfile), инструкция: [`docs/DEPLOY.md`](docs/DEPLOY.md); CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| 3 | **Docker + деплой на облачную инфраструктуру (IaaS)** | Все сервисы (API, воркеры, бот, PostgreSQL, Redis, фронтенд, мониторинг) запускаются в Docker одной командой. Есть продакшен-конфигурация для виртуальной машины (HTTPS через Caddy, бэкапы) и пошаговая инструкция деплоя на облачный сервер. Онлайн-версия (фронтенд и бэкенд) развёрнута на Vercel с базой Neon PostgreSQL | [`backend/Dockerfile`](backend/Dockerfile), [`frontend/Dockerfile`](frontend/Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`docker-compose.prod.yml`](docker-compose.prod.yml), [`ops/Caddyfile`](ops/Caddyfile), инструкция: [`docs/DEPLOY.md`](docs/DEPLOY.md); CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
 | 4 | **Бэкенд на веб-фреймворке** | Python, **FastAPI** (асинхронный REST API, OpenAPI/Swagger), фоновые задачи на Celery | [`backend/app/main.py`](backend/app/main.py) — приложение; [`backend/app/api/`](backend/app/api) — роуты; [`backend/app/worker.py`](backend/app/worker.py) — Celery; тесты: [`backend/tests/`](backend/tests) |
 | 5 | **Фронтенд на современном JS-фреймворке** | **React 19 + Next.js 15** (TypeScript, Tailwind), сайт и Telegram Mini App | [`frontend/src/app/`](frontend/src/app) — страницы; [`frontend/src/components/`](frontend/src/components) — компоненты; [`frontend/src/lib/api.ts`](frontend/src/lib/api.ts) — клиент API; [`frontend/src/lib/auth.tsx`](frontend/src/lib/auth.tsx) — хранение токенов и вход |
 | 6 | **2FA (двухфакторная аутентификация)** | TOTP (Google Authenticator и аналоги): включение по QR-коду в профиле, 10 одноразовых резервных кодов, вход в два шага, защита от повторного использования кода | [`backend/app/totp.py`](backend/app/totp.py) — алгоритм TOTP (RFC 6238), QR, резервные коды; [`backend/app/api/twofactor.py`](backend/app/api/twofactor.py#L52) — `/auth/2fa/setup`, `/enable`, `/verify`, `/disable`, `/backup-codes`, `/status`; тесты: [`backend/tests/test_totp.py`](backend/tests/test_totp.py); фронтенд: [`two-factor-card.tsx`](frontend/src/components/profile/two-factor-card.tsx) |

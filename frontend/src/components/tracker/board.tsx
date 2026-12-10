@@ -2,6 +2,7 @@
 
 import {
   closestCorners,
+  pointerWithin,
   DndContext,
   DragOverlay,
   KeyboardSensor,
@@ -16,6 +17,7 @@ import {
   type Announcements,
   type ScreenReaderInstructions,
   type UniqueIdentifier,
+  type CollisionDetection,
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,6 +30,17 @@ import { cn, STATUS_META, STATUS_ORDER } from "@/lib/utils";
 import { SortableTrackerCard, TrackerCardView } from "./tracker-card";
 
 export const TRACKER_KEY = ["tracker"] as const;
+
+/* The column under the pointer wins (a card in it if the pointer is over one), so an empty column is a
+   valid target too; closestCorners alone lets cards of a neighbouring column steal the drop. */
+const collisionDetection: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  if (hits.length) {
+    const card = hits.find((h) => !(STATUS_ORDER as string[]).includes(String(h.id)));
+    return [card ?? hits[0]];
+  }
+  return closestCorners(args);
+};
 
 export function normalizeBoard(b: TrackerBoard | undefined): Record<TrackerStatus, TrackerItem[]> {
   const cols = {} as Record<TrackerStatus, TrackerItem[]>;
@@ -176,6 +189,7 @@ function Column({
   const meta = STATUS_META[status];
   return (
     <div
+      ref={setNodeRef}
       className={cn(
         "flex min-h-[420px] snap-start flex-col rounded-2xl border bg-muted/30 transition-[background,border-color,box-shadow] duration-200",
         highlighted && !blocked && "border-border-strong bg-muted/60 shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_10%,transparent)]",
@@ -198,7 +212,7 @@ function Column({
         </span>
       </div>
       <SortableContext id={status} items={items.map((i) => String(i.id))} strategy={verticalListSortingStrategy}>
-        <div ref={setNodeRef} className="flex flex-1 flex-col gap-2 p-2 pt-1">
+        <div className="flex flex-1 flex-col gap-2 p-2 pt-1">
           {items.map((it) => (
             <SortableTrackerCard key={it.id} item={it} onOpen={onOpen} />
           ))}
@@ -321,7 +335,7 @@ export function KanbanBoard({ board, onOpen }: { board: TrackerBoard; onOpen: (i
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={collisionDetection}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}

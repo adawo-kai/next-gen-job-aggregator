@@ -212,10 +212,16 @@ function delay<T>(v: T, ms = 220 + Math.random() * 260): Promise<T> {
 
 function allowed(from: TrackerStatus, to: TrackerStatus) {
   if (from === to) return true;
-  if (to === "rejected") return true;
-  if ((from === "offer" || from === "rejected") && to === "saved") return false;
-  if (from === "rejected") return false;
-  return true;
+  // same state machine as the backend (api/tracker.py TRANSITIONS)
+  const next: Record<TrackerStatus, TrackerStatus[]> = {
+    saved: ["applied", "rejected"],
+    applied: ["saved", "test_task", "interview", "offer", "rejected"],
+    test_task: ["applied", "interview", "offer", "rejected"],
+    interview: ["test_task", "applied", "offer", "rejected"],
+    offer: ["interview", "rejected"],
+    rejected: ["saved", "applied", "test_task", "interview"],
+  };
+  return next[from].includes(to);
 }
 
 function board() {
@@ -295,7 +301,7 @@ export async function mockRequest(method: string, rawPath: string, body: unknown
     needAuth();
     s.telegram_linked = true;
     save();
-    return delay({ deep_link: `https://t.me/jobradar_bot?start=${Math.random().toString(36).slice(2, 12)}`, expires_at: new Date(Date.now() + 600_000).toISOString() });
+    return delay({ deep_link: `https://t.me/NextGenJobAgr_bot?start=${Math.random().toString(36).slice(2, 12)}`, expires_at: new Date(Date.now() + 600_000).toISOString() });
   }
 
   // meta

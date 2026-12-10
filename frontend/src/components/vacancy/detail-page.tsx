@@ -487,7 +487,7 @@ export function VacancyDetailPage({ id, initial }: { id: string; initial?: Vacan
             </div>
           </div>
         </Card>
-        <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] [&>*]:min-w-0">
           <Skeleton className="h-72 rounded-2xl" />
           <Skeleton className="h-72 rounded-2xl" />
         </div>
@@ -610,7 +610,7 @@ export function VacancyDetailPage({ id, initial }: { id: string; initial?: Vacan
         </Card>
       </motion.div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] [&>*]:min-w-0">
         <div className="min-w-0 space-y-4">
           <SummaryBlocks v={v} />
           <SkillsCard v={v} match={match.data} />

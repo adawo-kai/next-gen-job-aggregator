@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 // Server-side target of the same-origin proxy (/api/v1/* -> backend). Baked into the routes manifest
 // at build time, so in Docker it is passed as a build arg (e.g. http://api:8000).
 const INTERNAL_API_URL = (process.env.INTERNAL_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+// browser-facing origin of the backend (for links such as /api-docs -> live Swagger)
+const PUBLIC_API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1").replace(/\/api\/v1\/?$/, "");
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -30,9 +32,12 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // static Swagger UI for the public demo (the spec is exported from the backend into public/openapi.json)
+  // the live Swagger UI of the backend (FastAPI /docs)
   async redirects() {
-    return [{ source: "/api-docs", destination: "/api-docs.html", permanent: false }];
+    return [
+      { source: "/api-docs", destination: `${PUBLIC_API_ORIGIN}/docs`, permanent: false },
+      { source: "/api-docs.html", destination: `${PUBLIC_API_ORIGIN}/docs`, permanent: false },
+    ];
   },
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${INTERNAL_API_URL}/api/v1/:path*` }];

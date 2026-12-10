@@ -32,7 +32,7 @@ export const DEFAULT_TRANSITIONS: Record<TrackerStatus, TrackerStatus[]> = {
   test_task: ["applied", "interview", "offer", "rejected"],
   interview: ["test_task", "applied", "offer", "rejected"],
   offer: ["interview", "rejected"],
-  rejected: ["applied", "test_task", "interview"],
+  rejected: ["saved", "applied", "test_task", "interview"],
 };
 
 export function normalizeBoard(b?: TrackerBoard): Required<TrackerBoard> {
