@@ -33,8 +33,8 @@ async def main() -> None:
             await _collect(src, s.collect_limit)
         except Exception as e:  # one broken source must not stop the others
             log.error("collect_crashed", source=src, error=str(e)[:300])
-
-    log.info("pipeline_done", **(await _pipeline()))
+        # enrich after every source: if the job hits its time limit, what was collected is already usable
+        log.info("pipeline_done", source=src, **(await _pipeline()))
 
 
 if __name__ == "__main__":

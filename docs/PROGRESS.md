@@ -11,7 +11,17 @@
 - Деплой будет на сервере AALAM (решение Илима).
 - Аудит безопасности: обновлены уязвимые зависимости (FastAPI 0.165 / Starlette 1.10, aiogram 3.34 / aiohttp 3.14, PyJWT, pypdf, python-multipart, lxml; postcss через overrides), pip-audit и npm audit = 0. Регистрация и вход больше не выдают, есть ли аккаунт (одинаковый ответ, выравнивание по времени). 2FA-challenge одноразовый. Защитные заголовки в Next.js и API. Санитайзер HTML проверен на 17 XSS-векторах.
 
+## 10.12.2026: онлайн-версия на Vercel (для сдачи)
+- Сайт: https://jobradar-kg.vercel.app (Vercel-проект `jobradar`, папка `frontend`).
+- API: https://jobradar-kg-api.vercel.app, Swagger `/docs` (Vercel-проект `jobradar-api`, папка `backend`, FastAPI на Python Functions, регион fra1).
+- База: Neon PostgreSQL (Vercel Marketplace, бесплатный тариф, fra1). Бэкенд берёт прямой адрес `DATABASE_URL_UNPOOLED` (asyncpg + PgBouncer несовместимы) и работает без пула (`DB_NULL_POOL=true`).
+- Redis: Upstash не подключён (нужно принять соглашение в браузере). Без Redis код работает (fail-open), но нет лимитов запросов и счётчика попыток 2FA.
+- Сбор вакансий: GitHub Actions `collect.yml` каждые 3 часа (`scripts/collect_once.py`), секрет `DATABASE_URL` в репозитории. Порт 5432 Neon из домашней сети закрыт, миграции тоже идут через этот workflow.
+- Проверено на живом API: регистрация → письмо (Gmail) → активация → вход → 2FA (включение, вход по коду и резервному коду, отказ на неверный код) → CRUD профиля, трекера, подписок → удаление аккаунта.
+- Telegram-бот и уведомления онлайн не работают (на Vercel нет постоянного процесса).
+
 ## Дальше по плану
+- Подключить Upstash Redis: открыть https://vercel.com/adawo-kais-projects/~/integrations/accept-terms/upstash, затем `vercel integration add upstash/upstash-kv --billing-plan free --meta primaryRegion=fra1` из `backend`, затем `REDIS_URL` = адрес `rediss://` Upstash.
 - Деплой на сервер AALAM (Coolify + туннель Cloudflare, поддомен `jobradar.aalam.team`; Алик разрешил при условии «аккуратно и безопасно»). Нужен Tailscale из другой сети: текущая его блокирует.
 - После деплоя: Яндекс Метрика, Sentry, Search Console и Вебмастер, `PUBLIC_URL`/`WEBAPP_URL` на настоящий домен, проверка Mini App в Telegram.
 
