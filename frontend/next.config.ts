@@ -30,6 +30,10 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // static Swagger UI for the public demo (the spec is exported from the backend into public/openapi.json)
+  async redirects() {
+    return [{ source: "/api-docs", destination: "/api-docs.html", permanent: false }];
+  },
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${INTERNAL_API_URL}/api/v1/:path*` }];
   },
