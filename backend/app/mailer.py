@@ -11,7 +11,7 @@ import asyncio
 import smtplib
 import ssl
 from email.message import EmailMessage
-from email.utils import formataddr, parseaddr
+from email.utils import formataddr, formatdate, make_msgid, parseaddr
 from urllib.parse import unquote, urlparse
 
 from app.config import get_settings
@@ -26,6 +26,9 @@ def _send_sync(to: str, subject: str, text: str, html: str | None) -> None:
     msg["From"] = formataddr((name or "JobRadar", addr))
     msg["To"] = to
     msg["Subject"] = subject
+    # without Date / Message-ID spam filters (Gmail included) score the message as suspicious
+    msg["Date"] = formatdate(localtime=False, usegmt=True)
+    msg["Message-ID"] = make_msgid(domain=(addr.rsplit("@", 1)[-1] if "@" in addr else None))
     msg.set_content(text)
     if html:
         msg.add_alternative(html, subtype="html")
