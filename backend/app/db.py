@@ -10,7 +10,11 @@ from app.config import get_settings
 
 _settings = get_settings()
 
-engine = create_async_engine(_settings.database_url, pool_size=10, max_overflow=10, pool_pre_ping=True)
+engine = (
+    create_async_engine(_settings.database_url, poolclass=NullPool)
+    if _settings.db_null_pool
+    else create_async_engine(_settings.database_url, pool_size=10, max_overflow=10, pool_pre_ping=True)
+)
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 

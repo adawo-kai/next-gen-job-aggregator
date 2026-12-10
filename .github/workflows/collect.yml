@@ -1,0 +1,32 @@
+name: Collect vacancies
+
+# The online version runs on Vercel (serverless, no background workers),
+# so vacancies are collected here on a schedule into the production database.
+on:
+  schedule:
+    - cron: "17 */3 * * *" # every 3 hours
+  workflow_dispatch:
+
+concurrency: { group: collect, cancel-in-progress: false }
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    defaults: { run: { working-directory: backend } }
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      REDIS_URL: redis://localhost:6379/0
+      ENV: prod
+      JWT_SECRET: not-used-by-collectors-but-required-in-prod-0123456789
+      ENABLED_SOURCES: habr,geekjob,devkg,trudvsem,telegram
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m scripts.collect_once

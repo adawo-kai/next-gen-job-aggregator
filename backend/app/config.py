@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from typing_extensions import Annotated
 
@@ -85,9 +85,42 @@ class Settings(BaseSettings):
             return [x.strip() for x in v.split(",") if x.strip()]
         return v
 
+    # serverless hosting (Vercel): every instance lives briefly, so no connection pool is kept
+    db_null_pool: bool = False
+    # Neon/Vercel also provide a direct (non-PgBouncer) URL; asyncpg's prepared statements need it
+    database_url_unpooled: str | None = None
+
+    @model_validator(mode="after")
+    def _prefer_unpooled(self):
+        if self.database_url_unpooled:
+            self.database_url = self._asyncpg_url(self.database_url_unpooled)
+        return self
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _asyncpg_url(cls, v):
+        """Accept a plain provider URL (postgres://…?sslmode=require, as Neon/Vercel give it)."""
+        if not isinstance(v, str):
+            return v
+        if v.startswith("postgres://"):
+            v = "postgresql://" + v[len("postgres://"):]
+        if v.startswith("postgresql://"):
+            v = "postgresql+asyncpg://" + v[len("postgresql://"):]
+        if "+asyncpg" in v and "?" in v:
+            base, query = v.split("?", 1)
+            params = []
+            for p in query.split("&"):
+                k, _, val = p.partition("=")
+                if k == "sslmode":
+                    params.append(f"ssl={val}")
+                elif k != "channel_binding":  # libpq-only option, asyncpg rejects it
+                    params.append(p)
+            v = base + ("?" + "&".join(params) if params else "")
+        return v
+
     @property
     def sync_database_url(self) -> str:
-        return self.database_url.replace("+asyncpg", "+psycopg")
+        return self.database_url.replace("+asyncpg", "+psycopg").replace("ssl=", "sslmode=")
 
 
 @lru_cache
