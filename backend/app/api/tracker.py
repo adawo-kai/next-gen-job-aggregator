@@ -150,6 +150,9 @@ async def events(item_id: int, user: User = Depends(current_user), session: Asyn
 @router.post("/{item_id}/reminders", status_code=201)
 async def add_reminder(item_id: int, body: ReminderIn, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
     i = await _own(session, user, item_id)
+    at = body.remind_at if body.remind_at.tzinfo else body.remind_at.replace(tzinfo=UTC)
+    if at < datetime.now(UTC) - timedelta(minutes=1):
+        raise HTTPException(422, "Это время уже прошло — выберите будущую дату")
     r = Reminder(item_id=i.id, remind_at=body.remind_at, text=body.text)
     session.add(r)
     session.add(TrackerEvent(item_id=i.id, kind="reminder", payload={"text": body.text, "remind_at": body.remind_at.isoformat()}))

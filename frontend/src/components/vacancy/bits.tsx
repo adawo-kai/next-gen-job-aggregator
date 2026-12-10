@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import { AlertTriangle, Bookmark, BookmarkCheck, Droplets, Ghost, Layers, ShieldCheck, Sparkles } from "lucide-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { toolColor } from "@/lib/sections";
@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { track } from "@/lib/analytics";
-import type { RedFlag, Salary, VacancySource } from "@/lib/types";
+import type { RedFlag, Salary, TrackerBoard, VacancySource } from "@/lib/types";
 import { cn, formatDate, formatMoney, formatSalary, hashHue, initials, isConverted, plural, scoreTone, sourceMeta, trustTone } from "@/lib/utils";
 export { isConverted };
 import { Badge, Button, Tooltip } from "@/components/ui/primitives";
@@ -354,7 +354,14 @@ export function AddToTrackerButton({ vacancyId, size = "sm", variant = "secondar
   const { isAuthed } = useAuth();
   const router = useRouter();
   const qc = useQueryClient();
-  const [added, setAdded] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+  // one shared tracker query for every button on the page: shows «В трекере» for vacancies already there
+  const board = useQuery({ queryKey: ["tracker"], queryFn: api.tracker, enabled: isAuthed, staleTime: 60_000 });
+  const tracked = !!board.data && Object.values((board.data as TrackerBoard).columns ?? {}).some((col) =>
+    (col ?? []).some((it) => it.vacancy?.id === vacancyId),
+  );
+  const added = justAdded || tracked;
+  const setAdded = setJustAdded;
   const m = useMutation({
     mutationFn: () => api.addToTracker(vacancyId),
     onSuccess: () => {
@@ -380,7 +387,8 @@ export function AddToTrackerButton({ vacancyId, size = "sm", variant = "secondar
       toast("Войдите, чтобы вести трекер откликов", { action: { label: "Войти", onClick: () => router.push("/login") } });
       return;
     }
-    if (!added) m.mutate();
+    if (added) router.push("/tracker");
+    else m.mutate();
   };
   const Icon = added ? BookmarkCheck : Bookmark;
   const iconOnly = size === "icon-sm" || size === "icon";
@@ -391,7 +399,8 @@ export function AddToTrackerButton({ vacancyId, size = "sm", variant = "secondar
       loading={m.isPending}
       onClick={onClick}
       className={cn(added && "text-emerald-500 dark:text-emerald-400", full && "w-full", className)}
-      aria-label="В трекер"
+      aria-label={added ? "В трекере — открыть трекер" : "В трекер"}
+      title={added ? "Открыть трекер" : undefined}
     >
       {!m.isPending && <Icon className="h-4 w-4" />}
       {!iconOnly && (added ? "В трекере" : "В трекер")}

@@ -91,7 +91,9 @@ function UserMenu() {
     );
   const email = user ? user.email ?? user.display_name ?? (user.telegram_username ? "@" + user.telegram_username : "Telegram") : "…";
   return (
-    <DropdownMenu.Root>
+    // modal={false}: the scroll lock sets overflow:hidden on body, which (with html overflow-x: clip)
+    // turns body into the scroll container: the sticky header jumps to the top and the menu opens off-screen
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <button aria-label="Меню аккаунта" className="flex h-9 cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-1 outline-none ring-1 ring-inset ring-border transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:pr-3">
           <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-[12px] font-semibold text-white">

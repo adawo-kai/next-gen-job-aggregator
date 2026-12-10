@@ -154,6 +154,7 @@ export function ItemDrawer({
     mutationFn: () => {
       const d = new Date(remAt);
       if (Number.isNaN(d.getTime())) throw new Error("Укажите дату и время");
+      if (d.getTime() < Date.now()) throw new Error("Это время уже прошло — выберите будущую дату");
       return api.addReminder(itemId!, d.toISOString(), remText.trim() || "Напоминание по вакансии");
     },
     onSuccess: (r) => {

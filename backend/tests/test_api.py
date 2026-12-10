@@ -145,6 +145,12 @@ async def test_tracker_state_machine_and_auto_reminder(client, auth):
     board = (await client.get("/api/v1/tracker", headers=h(auth))).json()
     assert list(board["columns"]) == ["saved", "applied", "test_task", "interview", "offer", "rejected"]
     assert len(board["columns"]["applied"]) == 1
+    past = await client.post(f"/api/v1/tracker/{item['id']}/reminders", headers=h(auth),
+                             json={"remind_at": "2020-01-01T10:00:00Z", "text": "старое"})
+    assert past.status_code == 422
+    future = await client.post(f"/api/v1/tracker/{item['id']}/reminders", headers=h(auth),
+                               json={"remind_at": "2099-01-01T10:00:00Z", "text": "будущее"})
+    assert future.status_code == 201
 
 
 async def test_subscriptions_and_telegram_link(client, auth):

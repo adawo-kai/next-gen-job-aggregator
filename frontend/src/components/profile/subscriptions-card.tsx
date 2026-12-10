@@ -166,7 +166,25 @@ function SubRow({ s, index }: { s: Subscription; index: number }) {
     mutationFn: () => api.deleteSubscription(s.id),
     onSuccess: () => {
       qc.setQueryData<Subscription[]>(["subscriptions"], (old) => old?.filter((x) => x.id !== s.id));
-      toast("Подписка удалена");
+      // one click deletes, so the toast offers a way back (re-created with the same settings)
+      toast("Подписка удалена", {
+        description: s.name,
+        duration: 8000,
+        action: {
+          label: "Вернуть",
+          onClick: async () => {
+            try {
+              const back = await api.createSubscription({ name: s.name, filters: s.filters, mode: s.mode, min_match: s.min_match });
+              if (!s.active) await api.patchSubscription(back.id, { active: false });
+              toast.success("Подписка восстановлена");
+            } catch (e) {
+              toast.error("Не удалось вернуть подписку", { description: (e as Error).message });
+            } finally {
+              qc.invalidateQueries({ queryKey: ["subscriptions"] });
+            }
+          },
+        },
+      });
     },
     onError: (e) => toast.error("Не удалось удалить", { description: (e as Error).message }),
   });
